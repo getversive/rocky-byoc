@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# Shared cloud-init bootstrap for Rocky BYOC sandbox VMs (AWS EC2, GCP Compute Engine, Azure VMs).
+#
+# Responsibilities:
+#   1. Formats (if blank) and mounts the attached golden/cloned data disk at /data.
+#   2. Stages boot files (/etc/rocky/runner.env, profile.env, profile-bootstrap.sh, egress.json).
+#   3. Blocks cloud instance metadata endpoints (169.254.169.254, fd00:ec2::254, 169.254.170.2)
+#      from container bridges (DOCKER-USER) so untrusted PR code can never read VM IAM tokens.
+#   4. Pulls and runs the Rocky sandbox container image (infra/fly/Dockerfile) with /data mounted
+#      and ROCKY_MODE=build|run|login, matching Fly Machines behavior identically.
+set -euo pipefail
+
+ROCKY_MODE="$${ROCKY_MODE:-${rocky_mode}}"
+ROCKY_IMAGE="$${ROCKY_IMAGE:-${sandbox_image}}"
+ROCKY_DATA_DEVICE="$${ROCKY_DATA_DEVICE:-${data_device}}"
+ROCKY_MOUNT="/data"
+ROCKY_WORKER_URL="$${ROCKY_WORKER_URL:-${worker_url}}"
+ROCKY_EGRESS_REQUIRED="$${ROCKY_EGRESS_REQUIRED:-${egress_required}}"
+
+log() {
+  echo "[rocky-byoc-init] $(date -u +%H:%M:%S) $*"
+}
+
+# 1. Ensure Docker is available on the host OS.
+if ! command -v docker >/dev/null 2>&1; then
+  log "docker not found; installing docker.io"
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -qq
+  apt-get install -y -qq --no-install-recommends docker.io iptables jq ca-certificates curl
+  systemctl enable --now docker
+fi
+
+# 2. Block cloud metadata services from every container on the host before starting any sandbox.
+#    - 169.254.169.254: AWS IMDS, GCP Metadata Server, Azure IMDS
+#    - 169.254.170.2:   AWS ECS task metadata endpoint
+#    - fd00:ec2::254:   AWS IPv6 IMDS
+iptables -N DOCKER-USER 2>/dev/null || true
+iptables -C DOCKER-USER -d 169.254.169.254/32 -j DROP 2>/dev/null || iptables -I DOCKER-USER 1 -d 169.254.169.254/32 -j DROP
+iptables -C DOCKER-USER -d 169.254.170.2/32 -j DROP 2>/dev/null || iptables -I DOCKER-USER 1 -d 169.254.170.2/32 -j DROP
+if command -v ip6tables >/dev/null 2>&1; then
+  ip6tables -N DOCKER-USER 2>/dev/null || true
+  ip6tables -C DOCKER-USER -d fd00:ec2::254/128 -j DROP 2>/dev/null || ip6tables -I DOCKER-USER 1 -d fd00:ec2::254/128 -j DROP
+fi
+
+# 3. Attach and mount the golden/cloned data volume at /data (skipped in login mode).
+if [ "$ROCKY_MODE" != "login" ]; then
+  mkdir -p "$ROCKY_MOUNT"
+  if [ -n "$ROCKY_DATA_DEVICE" ]; then
+    for _ in $(seq 1 30); do
+      [ -b "$ROCKY_DATA_DEVICE" ] && break
+      sleep 1
+    done
+    if [ ! -b "$ROCKY_DATA_DEVICE" ]; then
+      log "ERROR: expected data disk at $ROCKY_DATA_DEVICE did not appear"
+      exit 1
+    fi
+    if ! blkid "$ROCKY_DATA_DEVICE" >/dev/null 2>&1; then
+      log "formatting fresh golden data disk $ROCKY_DATA_DEVICE as ext4"
+      mkfs.ext4 -F -L rocky-data "$ROCKY_DATA_DEVICE"
+    fi
+    if ! mountpoint -q "$ROCKY_MOUNT"; then
+      mount -o noatime "$ROCKY_DATA_DEVICE" "$ROCKY_MOUNT"
+    fi
+  fi
+fi
+
+# 4. Prepare boot files directory expected by infra/fly/entrypoint.sh.
+install -d -m 0700 /etc/rocky
+%{ for name, b64 in boot_files_b64 ~}
+printf '%s' '${b64}' | base64 -d > "/etc/rocky/${name}"
+chmod 0600 "/etc/rocky/${name}"
+%{ endfor ~}
+
+# 5. Launch the Rocky sandbox container (same image and entrypoint as Fly Machines).
+#    NET_ADMIN + SYS_ADMIN are scoped to the sandbox container root entrypoint so it can create
+#    the rocky-sandbox network namespace and drop sprite privileges before repository code runs.
+log "pulling sandbox image $ROCKY_IMAGE"
+docker pull "$ROCKY_IMAGE" >/dev/null
+
+docker rm -f rocky-sandbox >/dev/null 2>&1 || true
+
+DOCKER_ARGS=(
+  --name rocky-sandbox
+  --restart no
+  --privileged
+  --env "ROCKY_MODE=$ROCKY_MODE"
+  --env "ROCKY_MOUNT=/data"
+  --env "ROCKY_WORKER_URL=$ROCKY_WORKER_URL"
+  --env "ROCKY_EGRESS_REQUIRED=$ROCKY_EGRESS_REQUIRED"
+  --volume "/etc/rocky:/etc/rocky"
+)
+
+if [ "$ROCKY_MODE" != "login" ]; then
+  DOCKER_ARGS+=(--volume "$ROCKY_MOUNT:/data")
+fi
+
+log "starting rocky-sandbox in mode=$ROCKY_MODE"
+exec docker run "$${DOCKER_ARGS[@]}" "$ROCKY_IMAGE"

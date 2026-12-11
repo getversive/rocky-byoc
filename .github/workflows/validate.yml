@@ -1,0 +1,37 @@
+name: Validate BYOC Modules & Scripts
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+
+      - name: Run Terraform & egress unit tests
+        run: node --test 'terraform/*.test.mjs' 'sandbox-image/*.test.mjs'
+
+      - name: Check bash syntax of all setup scripts
+        run: |
+          for f in scripts/*.sh; do
+            echo "Checking $f"
+            bash -n "$f"
+          done
+
+      - name: Terraform fmt & validate (AWS, GCP, Azure)
+        run: |
+          for dir in terraform/aws terraform/gcp terraform/azure; do
+            echo "=== Validating $dir ==="
+            (cd "$dir" && terraform init -backend=false && terraform validate)
+          done

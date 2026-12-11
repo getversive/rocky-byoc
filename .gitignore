@@ -1,0 +1,10 @@
+# Local deployment state & secrets (never commit!)
+deployments/
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+crash.log
+override.tf
+override.tf.json
+.DS_Store
