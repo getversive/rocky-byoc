@@ -3,10 +3,7 @@
 Rocky runs reviews and setup sessions on Fly Machines (`sandbox.provisioner: fly`). A Fly Volume is a slice of an
 NVMe drive on the machine's own server, and Fly forks volumes: that is what the golden volume model is built on.
 
-How it works. Fly is one sandbox provider behind the Worker's provider interface (apps/worker/src/sandbox/provider.ts):
-the Fly calls are apps/worker/src/sandbox/fly, and the images, run machines, pool and setup sessions around them are
-provider-neutral (apps/worker/src/sandbox/images.ts, run-machines.ts, pool.ts; apps/worker/src/setup). What the
-console calls a profile's image is its golden volume here.
+Follow [Fly.io](../docs/fly.md), [AWS](../docs/aws.md), [Google Cloud](../docs/gcp.md) or [Azure](../docs/azure.md) for registry setup and teardown. Build from the repository root using `./sandbox-image` as the Docker context.
 
 - **Once per profile, a golden volume.** Rocky creates a volume and a build machine on it. The machine runs the
   runner install and the profile bootstrap (`ROCKY_MODE=build`, `build.sh`). When the bootstrap finishes, Rocky
@@ -28,12 +25,12 @@ console calls a profile's image is its golden volume here.
 - **What lives where.** The image holds the system: apt packages, Docker with Compose and buildx, Node 24 for the
   runner, Chromium's libraries, and the `sprite` user. The volume holds `/home/sprite` and Docker's data, so whatever the profile
   installs travels with every fork.
-- **Setup sessions** (apps/worker/src/setup/sandbox.ts, through the provider) boot the same image in build mode on a volume of their own
+- **Setup sessions** boot the same image in build mode on a volume of their own
   (a fork of the golden, or a fresh one), with the session's preparation script in the profile-bootstrap slot: the
   runner install runs, the branch is checked out, and the machine stays up for the engineer's agent. Their machines
   carry `rocky_role: setup` and their volumes are named `rocky_ss_<session>`; the worker destroys both when the
   session ends.
-- **Sign-in machines** (Connect ChatGPT; apps/worker/src/runs/model-login.ts, through the provider) make a member's
+- **Sign-in machines** (Connect ChatGPT) make a member's
   model account sign-in with its provider's CLI and its device code sign-in, so no laptop shares it: for Codex, the
   member's ChatGPT sign-in with `codex login --device-auth`. They boot the same image in `ROCKY_MODE=login` with no
   volume: no repository, no Docker, and the runner's user gives up its sudo and the docker group before anything runs.
@@ -45,48 +42,10 @@ console calls a profile's image is its golden volume here.
   this mode cannot boot one (it wants a volume and stops at once): push the current image (step 2 below) before
   members use Connect ChatGPT.
 
-## One-time setup (David)
-
-You need `flyctl` (`brew install flyctl`) and a Fly login (`fly auth login`).
-
-1. Create the app the machines and volumes live in. It never runs a service, and nothing is deployed to it:
-
-   ```sh
-   fly apps create rocky-sandboxes --org <your-fly-org>
-   ```
-
-2. Build the image on Fly's remote builder and push it to `registry.fly.io/rocky-sandboxes:rocky-sandbox`. No
-   local Docker is needed:
-
-   ```sh
-   cd ~/dev/getversive/rocky/infra/fly
-   fly deploy --build-only --push --remote-only --image-label rocky-sandbox -a rocky-sandboxes
-   ```
-
-3. Make a token that can manage the app's machines and volumes:
-
-   ```sh
-   fly tokens create deploy -a rocky-sandboxes --expiry 8760h
-   ```
-
-   It prints a token that starts with `FlyV1`. Copy it yourself into the next step. Do not paste it into a chat or
-   a file.
-
-4. In Rocky's console, go to **Setup → Sandboxes**:
-   - choose **Fly Machines**;
-   - enter the app name `rocky-sandboxes`;
-   - paste the token, and save.
-
-   The profile's size (CPUs, memory, disk) and region come from the profile (Settings → Sandbox profiles). Fly
-   honors them: performance CPUs, with memory between 2 and 8 GB per CPU.
-
-The first review, or a pool minimum above 0, starts the golden build. Setup shows its progress, and the Runners page
-lists the build machine while it works.
-
 ## Outbound filter
 
 A machine enforces its own outbound allowlist where its filter starts. The worker writes `/etc/rocky/egress.json`
-into every build, run and setup machine (`egressPolicyFor` in apps/worker/src/sandbox/egress.ts: the hosts
+into every build, run and setup machine (the hosts
 every machine downloads from, the model endpoints, the worker, and the profile's `allowHosts`), and before anything
 else starts the entrypoint runs `egress-start.sh`.
 
@@ -114,7 +73,7 @@ module"), so the filter does not ask who sent a packet. It puts processes in a n
   altogether (the namespace has none), which keeps Fly's private network (the
   org's other machines, the Machines API at `_api.internal`) out of reach. Fly's Machines API socket inside the
   machine (`/.fly/api`) is made root's.
-- **Containers:** they reach each other and this machine, never past it (`DOCKER-USER`). The Versive stack runs
+- **Containers:** they reach each other and this machine, never past it (`DOCKER-USER`). The demo stack runs
   Supabase natively, so no container needs the internet; images are pulled by dockerd as root. A container's
   published port is on the machine, outside the namespace, so the app under test cannot reach it.
 - **The proxy** runs as its own user, `rocky-egress`, in the machine's own namespace: it parses bytes from processes
@@ -149,22 +108,23 @@ manage the app's other machines, and `/.fly/api` should be removed in the entryp
 throwaway machine shows `fly machine exec` still works without it.
 
 ```sh
-cd ~/dev/getversive/rocky/infra/fly
+cd sandbox-image
+: "${FLY_APP:?Set FLY_APP to the dedicated test app first}"
 # An image under a label of its own, so machines Rocky makes keep booting the current one.
-fly deploy --build-only --push --remote-only --image-label rocky-sandbox-proof -a rocky-sandboxes
-fly machine run registry.fly.io/rocky-sandboxes:rocky-sandbox-proof -a rocky-sandboxes --region sjc \
+fly deploy --build-only --push --remote-only --image-label rocky-sandbox-proof -a $FLY_APP
+fly machine run registry.fly.io/$FLY_APP:rocky-sandbox-proof -a $FLY_APP --region sjc \
   --restart no --rm --entrypoint /usr/local/lib/rocky/egress-prove.sh
-fly logs -a rocky-sandboxes --no-tail | grep -E 'PASS|FAIL|INFO|==' | tail -n 60
+fly logs -a $FLY_APP --no-tail | grep -E 'PASS|FAIL|INFO|==' | tail -n 60
 ```
 
-Every line PASS and `== 0 failure(s)`: push the image under the label machines boot (step 2 of the one-time setup),
+Every line PASS and `== 0 failure(s)`: push the image under the label machines boot,
 then **Rebuild** the golden volume. Its build runs inside the filter, so a host the profile's bootstrap needs and
 the allowlist lacks shows up as a refusal in the build's log: add it to the profile's allowed hosts. Once reviews run
 with the Runners page showing the filter on, turn on **Require the outbound filter** in Settings → Sandboxes.
 
 ## Updating the image
 
-Run step 2 again. Machines created after that boot the new image. The golden volume does not depend on the image's
+Repeat the registry upload from the provider guide. Machines created after that boot the new image. The golden volume does not depend on the image's
 tag, so press **Rebuild** in Setup when the system packages changed in a way the profile's setup cares about.
 
 ## Files
@@ -181,7 +141,7 @@ tag, so press **Rebuild** in Setup when the system packages changed in a way the
 - `fetch-runner.sh`: downloads the runner install from the worker, on a new connection each attempt.
 - `fly.toml`: used only to build the image with Fly's remote builder.
 - `egress-start.sh`, `egress-netns.sh`, `egress-proxy.mjs`, `egress-lib.mjs`: the outbound filter (above);
-  `egress-lib.test.mjs` tests the proxy's and the resolver's decisions (`node --test 'infra/fly/*.test.mjs'`);
+  `egress-lib.test.mjs` tests the proxy's and the resolver's decisions (`node --test 'sandbox-image/*.test.mjs'`);
   `egress-prove.sh` proves the filter on a real machine (above).
 
 The session user (`rocky-session`) is kept out of the `docker` group (`ROCKY_SESSION_DOCKER=0`). That group is

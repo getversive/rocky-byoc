@@ -11,11 +11,6 @@ variable "workspace_id" {
   type = string
 }
 
-variable "external_id" {
-  type      = string
-  sensitive = true
-}
-
 variable "rocky_control_plane_principal_arn" {
   type = string
 }
@@ -25,7 +20,6 @@ module "rocky_aws_sandbox" {
 
   workspace_id                      = var.workspace_id
   region                            = var.region
-  external_id                       = var.external_id
   rocky_control_plane_principal_arn = var.rocky_control_plane_principal_arn
   enable_ssm_vpc_endpoints          = true
 }

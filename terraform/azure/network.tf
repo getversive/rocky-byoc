@@ -1,7 +1,7 @@
 data "azurerm_client_config" "current" {}
 
 locals {
-  workspace_slug = lower(replace(var.workspace_id, "_", "-"))
+  workspace_slug  = lower(replace(var.workspace_id, "_", "-"))
   workspace_alnum = lower(replace(var.workspace_id, "/[^a-zA-Z0-9]/", ""))
   common_tags = merge(var.tags, {
     "rocky:managed"   = "true"

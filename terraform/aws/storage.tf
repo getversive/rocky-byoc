@@ -36,7 +36,7 @@ resource "aws_kms_alias" "sandbox" {
   target_key_id = aws_kms_key.sandbox.key_id
 }
 
-# Private ECR repository storing the workspace's Rocky sandbox container image (infra/fly/Dockerfile).
+# Private ECR repository storing the workspace's Rocky sandbox container image (sandbox-image/Dockerfile).
 resource "aws_ecr_repository" "sandbox" {
   name                 = "${var.name_prefix}-${var.workspace_id}"
   image_tag_mutability = "MUTABLE"

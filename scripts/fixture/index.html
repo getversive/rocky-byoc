@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blue Hour · Starlight Cinema</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#10182e;color:#fff6e4;font:16px/1.45 "Avenir Next","Segoe UI",sans-serif;min-height:100svh;display:grid;place-items:center;padding:32px 18px}
+  main{width:min(890px,100%);min-width:0}
+  header,footer,.row,.stepper,button{display:flex;align-items:center;justify-content:space-between}
+  header{margin-bottom:22px}
+  .brand{font-weight:700;letter-spacing:-.8px;font-size:23px;display:flex;align-items:center;gap:10px}
+  .brand svg{color:#ffab63;width:34px;height:34px}
+  small,footer{font-size:14px;color:#c4cce3}
+  article{display:grid;grid-template-columns:46% 54%;border-radius:22px;overflow:hidden;box-shadow:0 30px 70px #06081966}
+  figure{background:#26367a;margin:0;position:relative;overflow:hidden}
+  figure svg{display:block;position:absolute;width:100%;height:100%;inset:0}
+  form{background:#fff8e9;color:#151f38;padding:40px 42px;position:relative}
+  h1{font:italic bold clamp(50px,6vw,72px)/1 Georgia,serif;letter-spacing:-4px;margin:0 0 13px}
+  p{margin:0;color:#50586c;font-size:15px}
+  .show{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .show i{display:inline-block;background:#df6c44;width:5px;height:5px;border-radius:50%}
+  .seats{border-top:1px solid #d5d0c5;padding:28px 0 30px;margin-top:30px;gap:10px}
+  label{font-size:19px;font-weight:650}
+  .stepper{border:1px solid #ada99f;border-radius:12px;padding:4px}
+  button,input{font:inherit;color:inherit;border:0;background:none}
+  button{cursor:pointer;justify-content:center;font-weight:650}
+  button:focus-visible,input:focus-visible{outline:3px solid #3976ec;outline-offset:2px}
+  .stepper button{width:36px;height:36px;border-radius:8px;font-size:23px}
+  .stepper button:hover{background:#ebe5d9}
+  .stepper button:disabled{color:#ada99f;cursor:default}
+  input{width:46px;text-align:center;font-size:20px;appearance:textfield;font-weight:600;border-radius:4px;padding:0}
+  input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{appearance:none}
+  #quote{width:100%;background:#ff9966;color:#231d22;border-radius:12px;padding:15px 18px;font-size:17px;gap:12px}
+  #quote:hover{background:#ffab7f}
+  .sum{margin:34px -42px 0;padding:24px 42px 0;border-top:2px dashed #cfcbbf;position:relative;font-weight:600;font-size:19px}
+  .sum:before,.sum:after{content:'';position:absolute;width:24px;height:24px;top:-13px;background:#10182e;border-radius:50%;right:-12px}
+  .sum:before{left:-12px;background:#ec8576}
+  output{font-size:50px;line-height:1.15;letter-spacing:-2.5px;font-weight:750;font-variant-numeric:tabular-nums}
+  footer{margin-top:20px;gap:14px}
+  #reset{color:#fff6e4;padding:6px 0;font-size:14px;text-decoration:underline;text-underline-offset:4px}
+  @media(max-width:760px){
+    body{padding:22px 14px}
+    main{max-width:460px}
+    article{grid-template-columns:1fr}
+    figure{height:clamp(145px,26svh,240px)}
+    figure svg{height:158%;top:-22%}
+    form{padding:24px}
+    h1{letter-spacing:-3px;margin-bottom:8px}
+    .sum{margin:24px -24px 0;padding:17px 24px 0}
+    .sum:before{background:#10182e}
+    .seats{margin-top:20px;padding:18px 0}
+    header{margin-bottom:16px}
+    .brand{font-size:19px;gap:6px}
+    .brand svg{width:27px}
+    output{font-size:42px}
+    footer{margin-top:12px}
+    p,small,footer{font-size:13px}
+    .stepper button{width:32px}
+    input{width:36px}
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><path fill="currentColor" d="M20 0l3 13 10-7-6 11 13 3-13 3 6 11-10-7-3 13-3-13-10 7 6-11-13-3 13-3L7 6l10 7z"/></svg>
+      Starlight Cinema
+    </div>
+    <small>Outdoor screenings</small>
+  </header>
+  <article>
+    <figure aria-label="Illustrated movie poster showing moonlight over the Golden Gate Bridge">
+      <svg viewBox="0 0 420 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#171c55"/><stop offset=".43" stop-color="#4654a6"/><stop offset=".73" stop-color="#dc7a91"/><stop offset="1" stop-color="#ffb568"/></linearGradient>
+          <linearGradient id="water" x2="0" y2="1"><stop stop-color="#68609e"/><stop offset="1" stop-color="#243572"/></linearGradient>
+          <pattern id="stars" width="97" height="81" patternUnits="userSpaceOnUse"><g fill="#fff6db"><circle cx="12" cy="17" r="1.3"/><circle cx="66" cy="50" r=".85"/><circle cx="39" cy="62" r="1"/><circle cx="78" cy="6" r=".65"/></g></pattern>
+          <path id="spark" d="M0-10Q1-1 8 0Q1 1 0 10Q-1 1-8 0Q-1-1 0-10" fill="#ffeda8"/>
+          <path id="tree" d="M0 0l-6 22 3-2-7 18 5-2-9 20 11-3v9h6v-9l11 3-9-20 5 2-7-18 3 2z" fill="#101a39"/>
+          <g id="tower" fill="#e76553" stroke="#351e42" stroke-width="1.4">
+            <path d="M0 2h6l2 157H-2zM24 2h6l2 157H22z"/>
+            <path d="M5 8h20v6H5zM5 24h20v6H5zM5 44h20v6H5zM5 70h20v6H5zM5 123h20v7H5zM-5 155h40v8H-5z"/>
+          </g>
+        </defs>
+        <path fill="url(#sky)" d="M0 0h420v380H0z"/>
+        <path fill="url(#stars)" d="M0 0h420v240H0z"/>
+        <circle cx="268" cy="169" r="92" fill="#ffedb1"/>
+        <path fill="#fff3cc" d="M32 141L158 69l-35 23z"/>
+        <use href="#spark" x="34" y="140"/><use href="#spark" x="180" y="47"/><use href="#spark" x="369" y="83"/><use href="#spark" x="98" y="179"/>
+        <path fill="#ee9a94" d="M126 255l76-6 44-8 54-2 67-10 53-1v25zM0 215l49 4 42-1 73 12H0z"/>
+        <path fill="#655694" d="M0 299l46-10 27-16 34-3 42 27 55 6 75-27 34-1 54-18 53 15v100H0z"/>
+        <path fill="#383971" d="M0 286l42-9 49 17 60 7 64 30 54 5 83-35 68 2v76H0z"/>
+        <path fill="url(#water)" d="M0 352h420v168H0z"/>
+        <path fill="#ffb38d" d="M214 356h122l-66 5 24 4-55 2 92 6-119 4 65 4-36 6 105 1-128 8 84 3-57 3 63 4-118 8 68-12-51-5 59-7-78-2 21-5-15-5 46-4-26-3 36-6-45-3z"/>
+        <g fill="none" stroke="#582b51" stroke-width="2">
+          <path d="M-5 274Q67 270 105 171Q191 346 343 250Q370 292 430 295"/>
+          <path d="M-5 283Q97 258 135 171Q219 345 356 250Q374 289 430 299"/>
+          <path stroke-width="1.3" d="M25 268v32m18-41v43m18-56v57m18-79v80m67-69v71m17-54v55m17-40v41m17-32v33m17-26v27m17-24v24m17-24v25m17-27v28m17-32v33m17-39v40m17-48v48m58-35v37m18-32v33"/>
+        </g>
+        <use href="#tower" transform="translate(343 248) scale(.51 .68)"/>
+        <use href="#tower" transform="translate(105 170) scale(1 1.2)"/>
+        <path fill="#321f48" d="M0 294l420 21v6L0 308z"/>
+        <path stroke="#ff805c" stroke-width="3" d="M0 296l420 20"/>
+        <path fill="#1a2759" d="M0 327l43 5 44 27 37 12 36 19L0 421zM420 311l-49 30-63 14 112 8z"/>
+        <path fill="#111b3c" d="M0 359l118 52 75 10 57 14 107-29 63-40v154H0z"/>
+        <use href="#tree" transform="translate(30 261) scale(2.9)"/><use href="#tree" transform="translate(78 330) scale(1.8)"/><use href="#tree" transform="translate(108 373) scale(.9)"/>
+        <use href="#tree" transform="translate(384 292) scale(2.6)"/><use href="#tree" transform="translate(337 356) scale(1.3)"/>
+        <g stroke="#ffcd8e" fill="none"><path d="M95 467h230"/><circle cx="210" cy="467" r="15" fill="#111b3c"/></g>
+        <use href="#spark" x="210" y="467"/>
+      </svg>
+    </figure>
+    <form id="tickets">
+      <h1>Blue Hour</h1>
+      <p class="show">Dolores Park <i></i> Friday <i></i> 8:30 pm</p>
+      <div class="row seats">
+        <div><label for="count">Seats</label><p>Each seat costs $10.</p></div>
+        <div class="stepper">
+          <button type="button" id="less" aria-label="Remove one seat">−</button>
+          <input id="count" type="number" min="1" max="12" step="1" required value="3" inputmode="numeric">
+          <button type="button" id="more" aria-label="Add one seat">+</button>
+        </div>
+      </div>
+      <button type="submit" id="quote">Calculate total</button>
+      <div class="row sum"><label for="total">Total</label><output id="total" for="count" aria-live="polite"></output></div>
+    </form>
+  </article>
+  <footer>Ticket estimate only. No booking is made.<button type="button" id="reset">Reset</button></footer>
+</main>
+<script>
+const seats = document.querySelector('#count')
+const total = document.querySelector('#total')
+const less = document.querySelector('#less')
+const more = document.querySelector('#more')
+
+function update() {
+  less.disabled = seats.valueAsNumber <= 1
+  more.disabled = seats.valueAsNumber >= 12
+  total.textContent = '—'
+}
+
+function calculate() {
+  total.textContent = '$' + (Number(seats.value) * 10)
+}
+
+less.onclick = () => { seats.stepDown(); update() }
+more.onclick = () => { seats.stepUp(); update() }
+seats.oninput = update
+document.querySelector('#tickets').onsubmit = event => {
+  event.preventDefault()
+  calculate()
+}
+document.querySelector('#reset').onclick = () => {
+  seats.value = 3
+  update()
+  calculate()
+}
+update()
+calculate()
+</script>
+</body>
+</html>

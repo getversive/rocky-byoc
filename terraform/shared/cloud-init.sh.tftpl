@@ -6,7 +6,7 @@
 #   2. Stages boot files (/etc/rocky/runner.env, profile.env, profile-bootstrap.sh, egress.json).
 #   3. Blocks cloud instance metadata endpoints (169.254.169.254, fd00:ec2::254, 169.254.170.2)
 #      from container bridges (DOCKER-USER) so untrusted PR code can never read VM IAM tokens.
-#   4. Pulls and runs the Rocky sandbox container image (infra/fly/Dockerfile) with /data mounted
+#   4. Pulls and runs the Rocky sandbox container image (sandbox-image/Dockerfile) with /data mounted
 #      and ROCKY_MODE=build|run|login, matching Fly Machines behavior identically.
 set -euo pipefail
 
@@ -64,7 +64,7 @@ if [ "$ROCKY_MODE" != "login" ]; then
   fi
 fi
 
-# 4. Prepare boot files directory expected by infra/fly/entrypoint.sh.
+# 4. Prepare boot files directory expected by sandbox-image/entrypoint.sh.
 install -d -m 0700 /etc/rocky
 %{ for name, b64 in boot_files_b64 ~}
 printf '%s' '${b64}' | base64 -d > "/etc/rocky/${name}"

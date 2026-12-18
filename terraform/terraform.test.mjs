@@ -1,6 +1,6 @@
 /**
  * Structural, security-invariant, and shell-syntax validation for Rocky's BYOC Terraform modules
- * (infra/terraform/{aws,gcp,azure,shared}). Runs under `node --test` with zero external dependencies.
+ * (terraform/{aws,gcp,azure,shared}). Runs under `node --test` with zero external dependencies.
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -130,7 +130,9 @@ describe('Rocky BYOC Terraform modules', () => {
     assert.match(storage, /http_put_response_hop_limit\s*=\s*1/);
     assert.match(storage, /associate_public_ip_address\s*=\s*false/);
     assert.match(storage, /enable_key_rotation\s*=\s*true/);
-    assert.match(iam, /sts:ExternalId/);
+    assert.match(iam, /sts:ExternalId"\s+values\s*=\s*\[var.workspace_id\]/);
+    assert.equal(iam.match(/ec2:CreateTags/g)?.length, 1);
+    assert.match(iam.split('ec2:CreateTags')[1].split('statement {')[0], /ec2:CreateAction/);
     assert.match(iam, /aws:ResourceTag\/rocky:managed/);
     assert.match(iam, /ssm:resourceTag\/rocky:managed/);
   });
@@ -139,6 +141,11 @@ describe('Rocky BYOC Terraform modules', () => {
     const net = readFileSync(join(ROOT, 'gcp/network.tf'), 'utf8');
     const storage = readFileSync(join(ROOT, 'gcp/storage.tf'), 'utf8');
     const outputs = readFileSync(join(ROOT, 'gcp/outputs.tf'), 'utf8');
+    const iam = readFileSync(join(ROOT, 'gcp/iam.tf'), 'utf8');
+    assert.doesNotMatch(iam.split('resource "google_project_iam_custom_role" "rocky_lifecycle"')[0], /compute\.\w+\.delete/);
+    for (const prefix of ['instances/rocky-vm-', 'disks/rocky-d-', 'snapshots/rocky-snap-']) assert.ok(iam.includes(prefix));
+    assert.match(storage, /google_project_service_identity.registry.email/);
+    assert.match(storage, /depends_on\s*=\s*\[google_kms_crypto_key_iam_member.registry_service_agent\]/);
     assert.match(net, /deny_all_ingress/);
     assert.match(net, /private_ip_google_access\s*=\s*true/);
     assert.match(storage, /rotation_period\s*=/);

@@ -29,31 +29,22 @@ resource "google_project_iam_custom_role" "rocky_controller" {
 
   permissions = [
     "compute.instances.create",
-    "compute.instances.delete",
     "compute.instances.get",
     "compute.instances.getGuestAttributes",
     "compute.instances.list",
-    "compute.instances.start",
-    "compute.instances.stop",
-    "compute.instances.attachDisk",
-    "compute.instances.detachDisk",
     "compute.instances.setLabels",
     "compute.instances.setMetadata",
     "compute.instances.setServiceAccount",
     "compute.instances.setTags",
     "compute.disks.create",
-    "compute.disks.createSnapshot",
-    "compute.disks.delete",
     "compute.disks.get",
     "compute.disks.list",
     "compute.disks.setLabels",
     "compute.disks.use",
     "compute.snapshots.create",
-    "compute.snapshots.delete",
     "compute.snapshots.get",
     "compute.snapshots.list",
     "compute.snapshots.setLabels",
-    "compute.snapshots.useReadOnly",
     "compute.subnetworks.use",
     "compute.zones.get",
     "compute.zoneOperations.get",
@@ -73,7 +64,36 @@ resource "google_service_account" "rocky_controller" {
   depends_on = [google_project_service.required]
 }
 
-# Restrict controller role to Rocky-named resources when the resource type supports IAM name conditions.
+# Create and discovery permissions apply to the dedicated workspace project.
+# Restrict deletion and snapshot operations to the adapter's resource names.
+resource "google_project_iam_custom_role" "rocky_lifecycle" {
+  project = var.project_id
+  role_id = replace("rocky_lifecycle_${local.workspace_slug}", "-", "_")
+  title   = "Rocky sandbox lifecycle (${var.workspace_id})"
+  permissions = [
+    "compute.instances.delete",
+    "compute.disks.delete",
+    "compute.disks.createSnapshot",
+    "compute.snapshots.delete",
+    "compute.snapshots.useReadOnly",
+  ]
+  depends_on = [google_project_service.required]
+}
+
+resource "google_project_iam_member" "rocky_lifecycle" {
+  project = var.project_id
+  role    = google_project_iam_custom_role.rocky_lifecycle.id
+  member  = "serviceAccount:${google_service_account.rocky_controller.email}"
+  condition {
+    title = "RockySandboxLifecycle"
+    expression = join(" || ", [
+      "resource.name.startsWith('projects/${var.project_id}/zones/${var.zone}/instances/rocky-vm-')",
+      "resource.name.startsWith('projects/${var.project_id}/zones/${var.zone}/disks/rocky-d-')",
+      "resource.name.startsWith('projects/${var.project_id}/global/snapshots/rocky-snap-')",
+    ])
+  }
+}
+
 resource "google_project_iam_member" "rocky_controller_role" {
   project = var.project_id
   role    = google_project_iam_custom_role.rocky_controller.id

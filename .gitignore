@@ -8,3 +8,15 @@ crash.log
 override.tf
 override.tf.json
 .DS_Store
+node_modules/
+*.tfvars.json
+*.tfplan
+*.tfplan.*
+.env
+.env.*
+*.secret
+*.token
+*.base64
+provider.json
+controller.json
+.terraform.lock.hcl

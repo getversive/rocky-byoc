@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Turnkey Fly.io BYOC sandbox setup for Rocky (no Terraform required).
 set -euo pipefail
+umask 077
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FLY_APP=""
@@ -29,7 +30,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if [[ -z "$FLY_APP" ]]; then
+if [[ ! "$FLY_APP" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
   echo "Error: --app is required." >&2
   usage
   exit 1
@@ -43,7 +44,10 @@ fi
 echo "==> Creating Fly app '$FLY_APP'..."
 CREATE_ARGS=("$FLY_APP")
 [[ -n "$FLY_ORG" ]] && CREATE_ARGS+=(--org "$FLY_ORG")
-fly apps create "${CREATE_ARGS[@]}" || echo "App '$FLY_APP' may already exist; continuing."
+DEPLOY_DIR="$ROOT_DIR/deployments/fly-$FLY_APP"
+mkdir -p "$ROOT_DIR/deployments"
+mkdir "$DEPLOY_DIR"
+fly apps create "${CREATE_ARGS[@]}" || { rmdir "$DEPLOY_DIR"; echo "FAIL  Could not create a new app. No image or token was issued." >&2; exit 1; }
 
 if [[ "$SKIP_IMAGE" -eq 0 ]]; then
   echo "==> Pushing linux/amd64 Rocky sandbox image to registry.fly.io/$FLY_APP:rocky-sandbox..."
@@ -55,14 +59,15 @@ if [[ "$SKIP_IMAGE" -eq 0 ]]; then
 fi
 
 echo "==> Minting app-scoped Fly deploy token..."
-TOKEN="$(fly tokens create deploy -a "$FLY_APP")"
+fly tokens create deploy -a "$FLY_APP" --name rocky-smoke --expiry 24h > "$DEPLOY_DIR/fly.token"
+test -s "$DEPLOY_DIR/fly.token"
 
 echo ""
 echo "========================================================================"
-echo " Fly.io BYOC Ready! Paste into Setup -> Sandboxes -> Fly Machines:"
+echo " PASS  Fly app created. Paste into Setup -> Sandboxes -> Fly Machines:"
 echo " https://rocky.getversive.com/console/setup?sandbox_provider=fly#sandboxes"
 echo "========================================================================"
 echo "Fly app:   $FLY_APP"
-echo "Fly token: $TOKEN"
+echo "Open $DEPLOY_DIR/fly.token privately. The token expires in 24 hours."
 echo ""
 echo "To tear down later: $ROOT_DIR/scripts/destroy.sh --cloud fly --app $FLY_APP"

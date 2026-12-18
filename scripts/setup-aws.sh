@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Turnkey AWS BYOC sandbox setup for Rocky (EC2 + KMS EBS + VPC/NAT + SSM + ECR).
 set -euo pipefail
+umask 077
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORKSPACE_ID=""
@@ -21,7 +22,7 @@ Options:
   --region <region>        AWS region (default: us-west-2)
   --instance-type <type>   Default EC2 instance type (default: c7i.xlarge)
   --assume-role-arn <arn>  Use cross-account STS AssumeRole instead of IAM access key
-  --external-id <id>       ExternalId (>= 16 chars; required with --assume-role-arn)
+  --external-id <id>       Optional compatibility flag, must equal the Rocky workspace ID
   --plan-only              Run terraform plan only (creates no AWS resources)
   --skip-image             Skip building and pushing the sandbox Docker image to ECR
   --yes                    Pass -auto-approve to terraform apply
@@ -44,7 +45,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if [[ -z "$WORKSPACE_ID" ]]; then
+if [[ ! "$WORKSPACE_ID" =~ ^[a-zA-Z0-9_-]{3,48}$ ]]; then
   echo "Error: --workspace is required." >&2
   usage
   exit 1
@@ -60,14 +61,15 @@ fi
 CREATE_KEY="true"
 if [[ -n "$PRINCIPAL_ARN" ]]; then
   CREATE_KEY="false"
-  if [[ ${#EXTERNAL_ID} -lt 16 ]]; then
-    echo "Error: --external-id (at least 16 chars) is required with --assume-role-arn." >&2
+  if [[ -n "$EXTERNAL_ID" && "$EXTERNAL_ID" != "$WORKSPACE_ID" ]]; then
+    echo "Error: Rocky uses the workspace ID as the external ID." >&2
     exit 1
   fi
 fi
 
 DEPLOY_DIR="$ROOT_DIR/deployments/aws-${WORKSPACE_ID}"
 mkdir -p "$DEPLOY_DIR"
+chmod 700 "$DEPLOY_DIR"
 
 cat > "$DEPLOY_DIR/main.tf" <<EOF
 terraform {
@@ -86,7 +88,6 @@ module "rocky_sandbox" {
   default_instance_type             = "${INSTANCE_TYPE}"
   create_iam_access_key             = ${CREATE_KEY}
   rocky_control_plane_principal_arn = "${PRINCIPAL_ARN}"
-  external_id                       = "${EXTERNAL_ID}"
 }
 
 output "rocky_provider_config" {
@@ -116,7 +117,7 @@ fi
 
 APPLY_ARGS=()
 [[ "$AUTO_APPROVE" -eq 1 ]] && APPLY_ARGS+=(-auto-approve)
-terraform -chdir="$DEPLOY_DIR" apply "${APPLY_ARGS[@]}"
+terraform -chdir="$DEPLOY_DIR" apply ${APPLY_ARGS[@]+"${APPLY_ARGS[@]}"}
 
 ECR_URL="$(terraform -chdir="$DEPLOY_DIR" output -raw ecr_repository_url)"
 
@@ -129,19 +130,13 @@ if [[ "$SKIP_IMAGE" -eq 0 ]]; then
     --push "$ROOT_DIR/sandbox-image"
 fi
 
-echo ""
-echo "========================================================================"
-echo " AWS BYOC Ready! Paste these into Rocky Setup -> Sandboxes -> AWS EC2:"
-echo " https://rocky.getversive.com/console/setup?sandbox_provider=aws#sandboxes"
-echo "========================================================================"
-echo ""
-echo "--- 1. Terraform config JSON (rocky_provider_config) ---"
-terraform -chdir="$DEPLOY_DIR" output -json rocky_provider_config
-echo ""
+terraform -chdir="$DEPLOY_DIR" output -json rocky_provider_config > "$DEPLOY_DIR/provider.json"
+test -s "$DEPLOY_DIR/provider.json"
 if [[ "$CREATE_KEY" == "true" ]]; then
-  echo "--- 2. AWS credentials (rocky_access_key_secret) ---"
-  terraform -chdir="$DEPLOY_DIR" output -raw rocky_access_key_secret
-  echo ""
+  terraform -chdir="$DEPLOY_DIR" output -raw rocky_access_key_secret > "$DEPLOY_DIR/controller.secret"
+  test -s "$DEPLOY_DIR/controller.secret"
 fi
-echo ""
-echo "To tear down later: $ROOT_DIR/scripts/destroy.sh --cloud aws --workspace $WORKSPACE_ID"
+echo "PASS  Terraform applied. Open the provider and any controller files privately in $DEPLOY_DIR."
+if [[ "$SKIP_IMAGE" -eq 1 ]]; then echo "SKIP  Image upload"; fi
+echo "Verify access and the sandbox separately in https://rocky.getversive.com/console/setup?sandbox_provider=aws#sandboxes"
+echo "Teardown after review: $ROOT_DIR/scripts/destroy.sh --cloud aws --workspace $WORKSPACE_ID"

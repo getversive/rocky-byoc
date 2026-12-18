@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Safe teardown helper for Rocky BYOC deployments (AWS, GCP, Azure, or Fly.io).
 set -euo pipefail
+umask 077
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CLOUD=""
@@ -31,7 +32,7 @@ done
 
 case "$CLOUD" in
   aws|gcp|azure)
-    if [[ -z "$WORKSPACE_ID" ]]; then
+    if [[ ! "$WORKSPACE_ID" =~ ^[a-zA-Z0-9_-]{3,48}$ ]]; then
       echo "Error: --workspace is required for $CLOUD teardown." >&2
       exit 1
     fi
@@ -42,20 +43,19 @@ case "$CLOUD" in
     fi
     ARGS=()
     [[ "$AUTO_APPROVE" -eq 1 ]] && ARGS+=(-auto-approve)
-    terraform -chdir="$DEPLOY_DIR" destroy "${ARGS[@]}"
+    terraform -chdir="$DEPLOY_DIR" destroy ${ARGS[@]+"${ARGS[@]}"}
     if [[ "$CLOUD" == "azure" ]]; then
-      echo "Note: if you created an Entra Service Principal, also delete it with:"
-      echo "  az ad sp list --display-name rocky-sandbox-controller-${WORKSPACE_ID} --query '[].appId' -o tsv | xargs -I{} az ad sp delete --id {}"
+      echo "Review the exact Entra app ID in $DEPLOY_DIR/controller.json before removing the dedicated test registration."
     fi
     ;;
   fly)
-    if [[ -z "$FLY_APP" ]]; then
+    if [[ ! "$FLY_APP" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
       echo "Error: --app is required for fly teardown." >&2
       exit 1
     fi
     ARGS=("$FLY_APP")
     [[ "$AUTO_APPROVE" -eq 1 ]] && ARGS+=(-y)
-    fly apps destroy "${ARGS[@]}"
+    fly apps destroy ${ARGS[@]+"${ARGS[@]}"}
     ;;
   *)
     usage

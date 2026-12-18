@@ -1,0 +1,702 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Rocky provider testing checklist</title>
+  <style>
+    :root {
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-2: #f1f3f7;
+      --border: #e2e6ef;
+      --text: #111827;
+      --muted: #5b6476;
+      --accent: #4f46e5;
+      --accent-soft: #eef2ff;
+      --ok: #059669;
+      --ok-soft: #ecfdf5;
+      --warn: #d97706;
+      --warn-soft: #fffbeb;
+      --danger: #dc2626;
+      --code-bg: #0f172a;
+      --code-text: #e2e8f0;
+      --radius: 12px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    [data-theme="dark"] {
+      --bg: #0b0f19;
+      --surface: #111827;
+      --surface-2: #1a2234;
+      --border: #253047;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #8fb3ff;
+      --accent-soft: rgba(143, 179, 255, 0.14);
+      --ok: #34d399;
+      --ok-soft: rgba(52, 211, 153, 0.12);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.12);
+      --danger: #f87171;
+      --code-bg: #070a12;
+      --code-text: #e2e8f0;
+      --shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 20px 80px; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: -0.02em; }
+    .subtitle { margin: 0; color: var(--muted); font-size: 15px; max-width: 720px; }
+    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 8px 13px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:hover { background: var(--surface-2); border-color: var(--accent); }
+    .btn.primary { background: var(--accent); color: #0b0f19; border-color: var(--accent); font-weight: 600; }
+    [data-theme="light"] .btn.primary, :root:not([data-theme="dark"]) .btn.primary { color: #ffffff; }
+    .btn.primary:hover { filter: brightness(1.08); }
+    .btn.small { padding: 4px 9px; font-size: 12px; }
+
+    .progress-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+    }
+    .progress-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .progress-top strong { font-size: 15px; }
+    .progress-stats { font-size: 13px; color: var(--muted); }
+    .bar-bg {
+      height: 10px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--ok));
+      transition: width 0.25s ease;
+    }
+
+    .callout {
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 20px;
+      font-size: 13.5px;
+    }
+    .callout.warn {
+      background: var(--warn-soft);
+      border-color: var(--warn);
+    }
+    .callout strong { display: inline-block; margin-right: 4px; }
+    .callout a { color: var(--accent); font-weight: 500; }
+
+    .stage-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .stage-pill-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+    }
+    .stage-pill-card .meta {
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+    .stage-pill-card h3 { margin: 0 0 6px; font-size: 15px; }
+    .stage-pill-card p { margin: 0; font-size: 13px; color: var(--muted); }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    .pill-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .pill-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    .search-input {
+      margin-left: auto;
+      min-width: 220px;
+      padding: 7px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+    }
+
+    .section-title {
+      margin: 28px 0 12px;
+      font-size: 18px;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .badge.ok { background: var(--ok-soft); color: var(--ok); }
+    .badge.warn { background: var(--warn-soft); color: var(--warn); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+      transition: border-color 0.15s, opacity 0.15s;
+    }
+    .card.checked { border-color: var(--ok); }
+    .card-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .card-check {
+      width: 19px;
+      height: 19px;
+      margin-top: 3px;
+      accent-color: var(--ok);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .card-title-wrap { flex: 1; min-width: 0; }
+    .card-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .card.checked .card-title-text { text-decoration: line-through; color: var(--muted); }
+    .card-desc a { color: var(--accent); }
+    .card-desc { overflow-wrap: anywhere; margin: 12px 0 0; font-size: 13.5px; color: var(--muted); }
+    .steps-list { margin: 12px 0; padding-left: 20px; font-size: 13.5px; }
+    .steps-list li { margin-bottom: 6px; }
+    .expect-box {
+      background: var(--ok-soft);
+      border-left: 3px solid var(--ok);
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      margin: 12px 0;
+    }
+    .expect-box strong { color: var(--ok); }
+
+    .code-wrap {
+      position: relative;
+      margin: 10px 0;
+      background: var(--code-bg);
+      color: var(--code-text);
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+    .code-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      color: #94a3b8;
+    }
+    .copy-btn {
+      appearance: none;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(255, 255, 255, 0.06);
+      color: #e2e8f0;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: rgba(255, 255, 255, 0.14); }
+    .code-wrap pre {
+      margin: 0;
+      padding: 12px 14px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+    code:not(pre code) {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88em;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+
+    .notes-row { margin-top: 12px; }
+    .notes-input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12.5px;
+      font-family: inherit;
+    }
+    .notes-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+    .vars-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow);
+    }
+    .vars-bar label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .vars-bar input {
+      min-width: 0;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Rocky provider testing checklist</h1>
+        <p class="subtitle">
+          Choose a cloud to see its steps and shared setup, or pick <strong>Model keys</strong> to test inference without a VM. Checks and notes stay in this browser. Keep credentials out of the form and notes.
+        </p>
+      </div>
+      <div class="header-actions">
+        <a class="btn" href="https://rocky.getversive.com/docs/byoc" target="_blank" rel="noopener">Live BYOC Docs</a>
+        <a class="btn primary" href="https://rocky.getversive.com/console/setup#sandboxes" target="_blank" rel="noopener">Open Setup &rarr; Sandboxes</a>
+        <button class="btn" id="themeBtn" type="button">Dark mode</button>
+        <button class="btn" id="exportBtn" type="button">Export Markdown</button>
+        <button class="btn" id="resetBtn" type="button">Reset</button>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <button class="pill-btn active" data-filter="all" type="button">All steps</button>
+      <button class="pill-btn" data-filter="local" type="button">Shared setup</button>
+      <button class="pill-btn" data-filter="aws" type="button">AWS EC2</button>
+      <button class="pill-btn" data-filter="gcp" type="button">Google Cloud</button>
+      <button class="pill-btn" data-filter="azure" type="button">Azure VMs</button>
+      <button class="pill-btn" data-filter="fly" type="button">Fly.io</button>
+      <button class="pill-btn" data-filter="byok" type="button">Model keys</button>
+      <button class="pill-btn" data-filter="todo" type="button">Remaining only</button>
+      <input class="search-input" id="searchInput" type="search" placeholder="Search steps or commands…" />
+    </div>
+
+    <div class="progress-card">
+      <div class="progress-top">
+        <strong>Verification Progress</strong>
+        <span class="progress-stats" id="progressStats">0 / 0 completed (0%)</span>
+      </div>
+      <div class="bar-bg"><div class="bar-fill" id="progressBar"></div></div>
+    </div>
+
+    <div class="vars-bar" aria-label="Customize command placeholders">
+      <label>
+        Rocky Workspace ID
+        <input id="varWorkspace" type="text" placeholder="t_your_workspace_id" />
+      </label>
+      <label>
+        Existing clone folder
+        <input id="varRepo" type="text" placeholder="/path/to/rocky-byoc" />
+      </label>
+      <label>
+        GCP Project ID (if testing GCP)
+        <input id="varGcpProject" type="text" placeholder="your-project-id" />
+      </label>
+      <label>
+        Fly App Name (if testing Fly)
+        <input id="varFlyApp" type="text" placeholder="your-unique-rocky-app" />
+      </label>
+    </div>
+
+    <div class="callout warn">
+      <strong>Costs</strong> Cloud resources can accrue charges while idle. Follow the cleanup steps even after a failed test. Model calls may also be billed by the provider.
+    </div>
+
+    <div id="cardsRoot"></div>
+  </div>
+
+  <script>
+    const STATE_KEY = "rocky_byoc_qa_state_v1";
+    const VARS_KEY = "rocky_byoc_qa_vars_v1";
+    const THEME_KEY = "rocky_byoc_qa_theme_v1";
+
+    const DEFAULT_VARS = {
+      workspace: "t_your_workspace_id",
+      repo: "/path/to/rocky-byoc",
+      gcpProject: "your-project-id",
+      flyApp: "your-unique-rocky-app",
+    };
+
+    const SECTIONS = [
+      { id: "local", title: "Prepare a Rocky test workspace", badge: "All clouds" },
+      { id: "aws", title: "AWS EC2 + EBS + SSM", badge: "Terraform" },
+      { id: "gcp", title: "Google Cloud Compute Engine", badge: "Terraform" },
+      { id: "azure", title: "Microsoft Azure VMs + Managed Disks", badge: "Terraform" },
+      { id: "fly", title: "Fly.io Machines", badge: "Fly CLI" },
+      { id: "byok", title: "Test your own model keys", badge: "No VM" },
+    ];
+
+    // Generated from docs/byoc by node scripts/build-guides.mjs
+    const ITEMS = [
+      {"title":"Install the tools","id":"local-prereqs","blocks":[{"lang":"","text":"Start here once per workspace. A sandbox check needs a GitHub account and one cloud. No model key, GitHub personal token or review PR is required. Use a disposable workspace with no other jobs. The cloud can charge for networking, storage, registry and compute until you clean up."},{"lang":"","text":"Use the [public Rocky setup repository](https://github.com/getversive/rocky-byoc). It contains the demo, Terraform modules, sandbox image build files, checks and an offline checklist at `docs/BYOC-TESTING-GUIDE.html`. You do not need Rocky’s application source."},{"lang":"","text":"Use Bash on macOS or Linux. Install [Git](https://git-scm.com/downloads), [Node.js 24 or later with npm](https://nodejs.org/en/download), [Docker Desktop](https://docs.docker.com/desktop/) with Linux containers and [Google Chrome](https://www.google.com/chrome/). Start Docker. For AWS, Google Cloud and Azure also install [Terraform 1.6 or later](https://developer.hashicorp.com/terraform/install) and [jq](https://jqlang.org/download/). Fly skips both. The Chrome checks are optional if you prefer to use Rocky’s buttons."},{"lang":"","text":"Open a terminal and enter `bash`. Use one terminal per provider. Keep the same terminal open for each step and stop at any error. Clone once into a new folder."},{"lang":"bash","text":"git clone https://github.com/getversive/rocky-byoc.git\ncd rocky-byoc"},{"lang":"","text":"If you already cloned the repository, use `cd \"/path/to/rocky-byoc\"` instead, replacing the path. Run the rest of the guide from the folder containing `package.json`."},{"lang":"bash","text":"umask 077\nset -o pipefail\nnode --version\ndocker info\ndocker buildx version"},{"lang":"","text":"Check that Docker shows a running server. The following optional local test installs the pinned browser driver, then tries the working, broken and fixed checkout. It creates no cloud resources. Run the install now if you want to automate the live check later."},{"lang":"bash","text":"npm ci --ignore-scripts\nnode scripts/check.mjs browser"},{"lang":"","text":"**Pass** means the result is $30 → $13 → $30 and the checklist works. If the browser cannot launch, install Chrome or open `scripts/fixture/index.html` manually. Three seats should total $30."}],"section":"local","num":"1.1"},
+      {"title":"Connect a test repository","id":"local-repo","blocks":[{"lang":"","text":"On GitHub choose [New repository](https://github.com/new), give it a unique name such as `rocky-smoke`, select Private, add a README and create it. Use `main` as the default branch. Choose **Add file → Upload files**, upload only `scripts/fixture/index.html` from the clone and commit to `main`. Verify `index.html` is at the repository root and contains “Each seat costs”."},{"lang":"","text":"Open [Rocky](https://rocky.getversive.com/), sign in with GitHub and use a separate test workspace where you are an owner or admin. During installation choose **Only select repositories** and grant Rocky access to this repository. For an existing installation use GitHub **Settings → Applications → Installed GitHub Apps → Rocky → Configure** under the repo owner. Keep automatic reviews and approvals off for this check."},{"lang":"","text":"In Rocky open **Setup → Sandboxes** and copy the **Workspace ID**. You can also find it in workspace Settings. Use the actual GitHub owner and repo name with no URL or `.git`. The sandbox check compares this exact repository and workspace before starting a machine."},{"lang":"bash","text":"export ROCKY_URL=\"https://rocky.getversive.com\"\nexport ROCKY_WORKSPACE_ID=\"t_your_workspace_id\"\nexport ROCKY_TEST_REPO=\"OWNER/rocky-smoke\""}],"section":"local","num":"1.2"},
+      {"title":"Create the smoke profile","id":"local-profile","blocks":[{"lang":"","text":"Keep sandboxes off while preparing the cloud. In Rocky choose **Settings → Sandboxes → Profiles** (`/console/settings/profiles`). Add `smoke`, select the test repository, set base branch `main`, workdir `/home/sprite/work`, app URL `http://127.0.0.1:3001/`, pool minimum `0` and maximum `1`. Keep the initial 4 CPUs, 8192 MB RAM and 50 GB disk. Fly uses the profile region (initially `sjc`). The other clouds use the location in the imported configuration. Enable Playwright. On Google Cloud, use this manual profile because interactive setup sessions are unavailable. Leave bootstrap, stack down, secrets and extra hosts blank."},{"lang":"","text":"Paste this entire script from `scripts/fixture/stack-up.sh` into **Stack up** in Rocky. It starts a local server inside the disposable machine and checks the page."},{"lang":"bash","text":"set -eu\ntest -f index.html\npython3 -m http.server 3001 --bind 127.0.0.1 >/tmp/rocky-smoke.log 2>&1 &\nfor i in {1..20}; do\n  if curl -fsS http://127.0.0.1:3001/ 2>/dev/null | grep -q 'Each seat costs'; then\n    exit 0\n  fi\n  sleep 1\ndone\nexit 1"},{"lang":"","text":"Save. In **Settings → Sandboxes** (`/console/settings/sandboxes`) select `smoke` as the default profile, enable **Require the outbound filter** and save. Reload and verify both selections. Keep the filter enabled during troubleshooting."},{"lang":"","text":"Use a private terminal. Keep credentials, Terraform state, backups and plans outside Git and synced folders. Never paste them into a report, ticket or checklist. Each cloud uses its own directory under `$HOME/.rocky-tests`. To open the private folder on macOS, choose Finder → Go → Go to Folder and enter `~/.rocky-tests`. On Linux, enable hidden files in your home folder. If a directory already exists, stop and inspect its state before resuming. Reuse that state for cleanup."}],"section":"local","num":"1.3"},
+      {"title":"Set up AWS access","id":"aws-account","blocks":[{"lang":"","text":"Finish account activation and payment verification. Enable MFA for the root user, set a billing budget alert and choose a dedicated test account. Use Oregon (`us-west-2`) for this walkthrough. Under **Service Quotas → Amazon EC2** check for at least four spare Standard On-Demand vCPUs for a `c7i.xlarge`. Also check VPC, Elastic IP and NAT gateway capacity."},{"lang":"","text":"For a new organization, open [IAM Identity Center](https://docs.aws.amazon.com/singlesignon/latest/userguide/enable-identity-center.html) in the management account. Enable the organization instance and create an organization if prompted. Choose **Users → Add user**, enter your email and accept the invitation. Complete password and MFA enrollment. If your organization already manages sign-in, ask its administrator for access to the test account."},{"lang":"","text":"Under **Permission sets**, create or choose a deployment permission set. In **AWS accounts**, [assign the test user](https://docs.aws.amazon.com/singlesignon/latest/userguide/assignusers.html) to the dedicated account with that permission set. The deployer needs VPC, EC2, EBS, IAM roles, policies, instance profiles, user and access key creation, PassRole, KMS, ECR and SSM access. A temporary administrator permission set is an option only inside an isolated test account. Keep these privileges out of Rocky."},{"lang":"","text":"Install [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html). Copy the access portal start URL and SSO region from Identity Center Settings. In the [SSO wizard](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sso.html) enter `rocky-test` as session name, paste the URL, enter that SSO region, accept the default registration scope, approve in the browser and choose the test account and deployment role. Set default client region to `us-west-2` and format to `json`."},{"lang":"bash","text":"aws --version\naws configure sso --profile rocky-test\nexport AWS_PROFILE=rocky-test AWS_REGION=us-west-2 ROCKY_CLOUD=aws\naws sso login --profile \"$AWS_PROFILE\"\naws sts get-caller-identity\nterraform version\njq --version"},{"lang":"","text":"**Pass** when `Account` matches the 12-digit test account and `Arn` names the expected role. If another identity appears, start a clean shell without old AWS keys and repeat sign-in. Never create root access keys."}],"section":"aws","num":"2.1"},
+      {"title":"Prepare EC2 and ECR","id":"aws-terraform","blocks":[{"lang":"","text":"This test uses `create_iam_access_key = true` for a dedicated controller. Its access key ID is in the import JSON. The secret goes into a separate file. For an existing cross-account role, follow your administrator’s trust setup instead of creating another key."},{"lang":"bash","text":"AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)\nexport AWS_ACCOUNT_ID"},{"lang":"","text":"Run the local helper once. It copies the shipped Terraform module into a private directory and writes provider settings. It stops if the directory exists. For a resumed test, restore your exports, check that `LAB` points at the original state and skip the helper."},{"lang":"bash","text":"export LAB=\"$HOME/.rocky-tests/$ROCKY_WORKSPACE_ID/$ROCKY_CLOUD\"\nnode scripts/prepare-cloud.mjs"},{"lang":"","text":"Check the printed path matches `LAB`. Review the [Terraform plan](https://developer.hashicorp.com/terraform/cli/commands/plan) and confirm the intended account and region. For a fresh test expect only additions. Stop if anything would be replaced or destroyed."},{"lang":"bash","text":"terraform -chdir=\"$LAB\" init\nterraform -chdir=\"$LAB\" validate\nterraform -chdir=\"$LAB\" plan -out=review.tfplan"},{"lang":"","text":"**Billable.** Applying the saved plan starts creating resources immediately without another prompt. Only run this block after reviewing the plan. Keep the state and plan private. If apply fails, fix the reported issue and plan again in the same directory or go straight to cleanup."},{"lang":"bash","text":"terraform -chdir=\"$LAB\" apply review.tfplan"}],"section":"aws","num":"2.2"},
+      {"title":"Check the controller key","id":"aws-access","blocks":[{"lang":"bash","text":"export ROCKY_PROVIDER_CONFIG=\"$LAB/provider.json\"\nexport AWS_CREDENTIALS_FILE=\"$LAB/controller.secret\"\nterraform -chdir=\"$LAB\" output -json rocky_provider_config > \"$ROCKY_PROVIDER_CONFIG\"\nterraform -chdir=\"$LAB\" output -raw rocky_access_key_secret > \"$AWS_CREDENTIALS_FILE\"\nnode scripts/check.mjs files aws"},{"lang":"","text":"**Pass** means the config matches this account and workspace and both files are private and nonempty. Rocky checks whether the controller can read the subnet when you save. Allow time for IAM propagation. Keep the SSO login for the registry upload."}],"section":"aws","num":"2.3"},
+      {"title":"Push the sandbox image","id":"aws-image","blocks":[{"lang":"","text":"Use [ECR’s Docker login](https://docs.aws.amazon.com/AmazonECR/latest/userguide/docker-push-ecr-image.html) and build from the root of your `rocky-byoc` clone. Confirm the registry hostname starts with your AWS account number."},{"lang":"bash","text":"ECR_URL=$(terraform -chdir=\"$LAB\" output -raw ecr_repository_url)\naws ecr get-login-password --region \"$AWS_REGION\" | docker login --username AWS --password-stdin \"${ECR_URL%%/*}\"\ndocker buildx build --platform linux/amd64 -t \"$ECR_URL:rocky-sandbox\" --push ./sandbox-image\naws ecr describe-images --repository-name \"${ECR_URL#*/}\" --image-ids imageTag=rocky-sandbox --query 'imageDetails[].imageDigest'"},{"lang":"","text":"**Pass** when a `sha256` digest appears. Renew SSO and repeat the Docker login if authorization expires."}],"section":"aws","num":"2.4"},
+      {"title":"Connect AWS to Rocky","id":"aws-connect","blocks":[{"lang":"","text":"Open **Setup → Sandboxes → AWS**. Enable **Run reviews in sandboxes**. Using a private editor, copy the contents of `provider.json` into **Terraform config JSON (rocky_provider_config)** and the raw contents of `controller.secret` into **AWS credentials**. Leave image and manual overrides empty. Save only when ready to start the billable build."},{"lang":"","text":"**Verify the connection.** After saving, check that Setup shows the correct active provider. If the credentials are refused, correct the indicated account, region, permissions or token before retrying. The file check alone cannot prove access."}],"section":"aws","num":"2.5"},
+      {"title":"Run the sandbox check","id":"aws-test","blocks":[{"lang":"","text":"**Billable.** Saving an enabled cloud can start the first build. Watch **Runners** and the image status in Setup. Click **Set up now** if needed. Allow up to an hour for the first build. Wait for a ready image, an idle workspace and the correct provider and repository before continuing."},{"lang":"","text":"**In the browser** choose **Check the sandbox** once, follow the run link and refresh until it finishes. The check starts the app and requests the configured URL. It does not ask a model to review the code."},{"lang":"","text":"**Optional automated check** instead of the button. From the root of your `rocky-byoc` clone, run the command below after the optional npm install. Sign in as an owner or admin in the temporary Chrome window. Open the correct workspace’s Setup page within five minutes. The script clicks the button and monitors the new run. Do not start a second run."},{"lang":"bash","text":"node scripts/check.mjs sandbox --run"},{"lang":"","text":"**Pass** means a fresh run ID, successful `stack_up`, a passing app URL check and unchanged Rocky credits. Open the printed run link, check the app returned HTTP 200 and confirm the outbound filter actually ran in Runners. The read-only access check alone cannot prove these results."},{"lang":"","text":"**Fail** exits with 1 for a failed check or 2 for missing setup. `SKIP` means a check still needs separate verification. On a timeout, inspect the printed run before retrying. It may still be running. If the app failed, check the branch and root file, the stack script and port 3001. If the workspace check failed, compare the profile, cloud, workspace ID, URL and exact repository with the exported values."},{"lang":"","text":"Use the next provider commands during the build or run and again after it finishes. To observe a short run, open another Bash terminal signed in to the same account and repeat the relevant variable exports there. Record resource IDs and check that temporary machines and cloned disks disappear. A saved base image or volume can remain until teardown."},{"lang":"","text":"**Optional review test before cleanup.** With a model connected, create a disposable branch on the test repository. Change `* 10` to `+ 10` in `index.html`, open a pull request and ask Rocky to test three seats in a browser. Choose **Review** in Rocky. Expect evidence of $13 instead of $30 on the new commit, the intended cloud and model, and no remaining temporary VM or disk. Check the provider’s usage and Rocky ledger. Close the test PR without merging. This extra test can incur model and VM charges and post review feedback."}],"section":"aws","num":"2.6"},
+      {"title":"Verify EC2, SSM and EBS","id":"aws-verify","blocks":[{"lang":"bash","text":"FILTER=\"Name=tag:rocky:workspace,Values=$ROCKY_WORKSPACE_ID\"\naws ec2 describe-instances --filters \"$FILTER\" --query 'Reservations[].Instances[].[InstanceId,State.Name,PublicIpAddress]'\naws ssm describe-instance-information --query 'InstanceInformationList[].[InstanceId,PingStatus]'\naws ec2 describe-volumes --filters \"$FILTER\" --query 'Volumes[].[VolumeId,State,Encrypted]'\naws ec2 describe-snapshots --owner-ids self --filters \"$FILTER\" --query 'Snapshots[].[SnapshotId,State,Encrypted]'"},{"lang":"","text":"Expect a private instance with no public IP, the matching SSM node Online during setup, encrypted storage and a completed base snapshot. After the check, terminated instance records may remain visible. Verify no live test instances or temporary volumes remain."}],"section":"aws","num":"2.7"},
+      {"title":"Troubleshooting","id":"aws-troubleshooting","blocks":[{"lang":"","text":"For `UnauthorizedOperation` check whether the error occurred under your deploying role or the controller identity. For vCPU or capacity errors check the launch template’s zone and quotas. If SSM never comes online, inspect the EC2 system log, instance profile, NAT route and ECR pull permissions. Keep SSH closed."}],"section":"aws","num":"2.8"},
+      {"title":"Clean up AWS","id":"aws-teardown","blocks":[{"lang":"","text":"Turn **Run reviews in sandboxes** off and save. Wait for jobs and cleanup to finish. In Rocky **Secrets → Stored secrets** (`/console/secrets`) verify the masked hint and delete only the test credential (default `aws_sandbox_credentials`). Keep your own CLI login for teardown. Terraform manages the foundation. Machines, disks and base snapshots created later by Rocky need separate verification."},{"lang":"","text":"Verify the workspace tags before deleting leftover test snapshots or unattached volumes in EC2. In [ECR](https://docs.aws.amazon.com/AmazonECR/latest/userguide/repository-delete.html), open only the repository printed by `ecr_repository_url` and remove its images including untagged layers or manifests. A nonempty repository can block destroy."},{"lang":"","text":"Check your signed-in account and the original `LAB` path again. Review the destroy plan, then run the interactive destroy and confirm only the dedicated test resources."},{"lang":"bash","text":"terraform -chdir=\"$LAB\" plan -destroy"},{"lang":"","text":"Proceed only when the proposed deletions match your disposable test resources."},{"lang":"bash","text":"terraform -chdir=\"$LAB\" destroy\nterraform -chdir=\"$LAB\" state list"},{"lang":"","text":"**Pass** when destroy succeeds, the state list is empty and the cloud console confirms the billable resources are gone. Check NAT gateways, Elastic IPs, ECR, EBS snapshots and controller access keys. The module schedules KMS key deletion with a 14-day window. Remove the temporary deployment assignment if created just for this test. Remove the private test files including state backups only after confirming cleanup. Remove the GitHub installation’s test repo access when finished."}],"section":"aws","num":"2.9"},
+      {"title":"Create a Google Cloud project","id":"gcp-account","blocks":[{"lang":"","text":"Sign in to Google Cloud Console. Finish payment verification in **Billing**, create a billing account if necessary and set a budget alert. Open the project picker, choose **New project**, create a dedicated test project and select it. Copy the unique **Project ID** from the dashboard. The display name and numeric project number will not work here. Under **Billing → My projects**, [link the project to billing](https://docs.cloud.google.com/billing/docs/how-to/modify-project)."},{"lang":"","text":"Use the project creator or an approved test administrator able to enable services, create custom roles and service accounts, issue keys, edit project IAM and manage Compute Engine, VPC, KMS and Artifact Registry. In **IAM & Admin → Quotas & System Limits** check for four spare N2 vCPUs in `us-west1` and SSD capacity. This guide uses `n2-standard-4` in `us-west1-b`."},{"lang":"","text":"**Check key policy before spending.** In **IAM & Admin → Organization Policies** check the effective [service account key restrictions](https://docs.cloud.google.com/organization-policy/restrict-service-accounts). This adapter requires a service account key. If creation is blocked, ask for an approved isolated project that permits it or test a different cloud. Keep organization safeguards enabled."},{"lang":"","text":"Install the [Google Cloud CLI](https://docs.cloud.google.com/sdk/docs/install-sdk). Replace the project ID below. The first login supplies gcloud and Docker. The [application default login](https://docs.cloud.google.com/docs/authentication/set-up-adc-local-dev-environment) supplies Terraform. Choose the same Google account in both browser windows."},{"lang":"bash","text":"export ROCKY_CLOUD=gcp GCP_PROJECT=\"your-project-id\"\ngcloud auth login\ngcloud config set project \"$GCP_PROJECT\"\ngcloud auth list --filter=status:ACTIVE\ngcloud projects describe \"$GCP_PROJECT\" --format='value(projectId,lifecycleState)'\nterraform version\njq --version"},{"lang":"","text":"Verify the account and `ACTIVE` project. In **APIs & Services → Library** enable Service Usage API if needed. [Enable the other services](https://docs.cloud.google.com/service-usage/docs/enable-disable) and wait for completion."},{"lang":"bash","text":"gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com \\\n  compute.googleapis.com artifactregistry.googleapis.com cloudkms.googleapis.com \\\n  iam.googleapis.com osconfig.googleapis.com --project=\"$GCP_PROJECT\"\ngcloud auth application-default login\ngcloud auth application-default set-quota-project \"$GCP_PROJECT\"\ngcloud compute machine-types describe n2-standard-4 --zone=us-west1-b"},{"lang":"","text":"**Pass** when no service reports a billing or permission error and the machine type is listed. If quota project assignment fails, check `serviceusage.services.use` on this project."}],"section":"gcp","num":"3.1"},
+      {"title":"Prepare Compute Engine","id":"gcp-terraform","blocks":[{"lang":"","text":"The helper selects this project, sets `create_service_account_key = true` and uses a dedicated controller. Its project-level permissions are why this test needs a separate project."},{"lang":"","text":"Run the local helper once. It copies the shipped Terraform module into a private directory and writes provider settings. It stops if the directory exists. For a resumed test, restore your exports, check that `LAB` points at the original state and skip the helper."},{"lang":"bash","text":"export LAB=\"$HOME/.rocky-tests/$ROCKY_WORKSPACE_ID/$ROCKY_CLOUD\"\nnode scripts/prepare-cloud.mjs"},{"lang":"","text":"Check the printed path matches `LAB`. Review the [Terraform plan](https://developer.hashicorp.com/terraform/cli/commands/plan) and confirm the intended account and region. For a fresh test expect only additions. Stop if anything would be replaced or destroyed."},{"lang":"bash","text":"terraform -chdir=\"$LAB\" init\nterraform -chdir=\"$LAB\" validate\nterraform -chdir=\"$LAB\" plan -out=review.tfplan"},{"lang":"","text":"**Billable.** Applying the saved plan starts creating resources immediately without another prompt. Only run this block after reviewing the plan. Keep the state and plan private. If apply fails, fix the reported issue and plan again in the same directory or go straight to cleanup."},{"lang":"bash","text":"terraform -chdir=\"$LAB\" apply review.tfplan"}],"section":"gcp","num":"3.2"},
+      {"title":"Check the service account","id":"gcp-access","blocks":[{"lang":"bash","text":"export ROCKY_PROVIDER_CONFIG=\"$LAB/provider.json\"\nexport GCP_CREDENTIALS_FILE=\"$LAB/controller.base64\"\nterraform -chdir=\"$LAB\" output -json rocky_provider_config > \"$ROCKY_PROVIDER_CONFIG\"\nterraform -chdir=\"$LAB\" output -raw rocky_controller_service_account_key_json > \"$GCP_CREDENTIALS_FILE\"\nnode scripts/check.mjs files gcp"},{"lang":"","text":"**Pass** means the config matches the project and workspace and both files are private and nonempty. Treat the entire base64 file as a private key. Rocky checks zone access when you save. Never paste your own Google login credentials into Rocky."}],"section":"gcp","num":"3.3"},
+      {"title":"Push to Artifact Registry","id":"gcp-image","blocks":[{"lang":"","text":"[Configure Docker](https://docs.cloud.google.com/artifact-registry/docs/docker/authentication) for the regional registry and approve the Docker config update. Run from the root of your `rocky-byoc` clone."},{"lang":"bash","text":"AR_URL=$(terraform -chdir=\"$LAB\" output -raw artifact_registry_url)\ngcloud auth configure-docker us-west1-docker.pkg.dev\ndocker buildx build --platform linux/amd64 -t \"$AR_URL/rocky-sandbox:latest\" --push ./sandbox-image\ngcloud artifacts docker images describe \"$AR_URL/rocky-sandbox:latest\""},{"lang":"","text":"**Pass** when the registry reports the image digest. A denied push usually means the signed-in user needs Artifact Registry write access or Docker is configured for a different hostname."}],"section":"gcp","num":"3.4"},
+      {"title":"Connect Google Cloud","id":"gcp-connect","blocks":[{"lang":"","text":"Open **Setup → Sandboxes → Google Cloud**. Enable **Run reviews in sandboxes**. In a private editor copy the contents of `provider.json` into **Terraform config JSON (rocky_provider_config)** and the contents of `controller.base64` into **GCP service account key (JSON or base64)**. Leave manual overrides and image blank. Save when ready for the billable build."},{"lang":"","text":"**Verify the connection.** After saving, check that Setup shows the correct active provider. If the credentials are refused, correct the indicated account, region, permissions or token before retrying. The file check alone cannot prove access."}],"section":"gcp","num":"3.5"},
+      {"title":"Run the sandbox check","id":"gcp-test","blocks":[{"lang":"","text":"**Billable.** Saving an enabled cloud can start the first build. Watch **Runners** and the image status in Setup. Click **Set up now** if needed. Allow up to an hour for the first build. Wait for a ready image, an idle workspace and the correct provider and repository before continuing."},{"lang":"","text":"**In the browser** choose **Check the sandbox** once, follow the run link and refresh until it finishes. The check starts the app and requests the configured URL. It does not ask a model to review the code."},{"lang":"","text":"**Optional automated check** instead of the button. From the root of your `rocky-byoc` clone, run the command below after the optional npm install. Sign in as an owner or admin in the temporary Chrome window. Open the correct workspace’s Setup page within five minutes. The script clicks the button and monitors the new run. Do not start a second run."},{"lang":"bash","text":"node scripts/check.mjs sandbox --run"},{"lang":"","text":"**Pass** means a fresh run ID, successful `stack_up`, a passing app URL check and unchanged Rocky credits. Open the printed run link, check the app returned HTTP 200 and confirm the outbound filter actually ran in Runners. The read-only access check alone cannot prove these results."},{"lang":"","text":"**Fail** exits with 1 for a failed check or 2 for missing setup. `SKIP` means a check still needs separate verification. On a timeout, inspect the printed run before retrying. It may still be running. If the app failed, check the branch and root file, the stack script and port 3001. If the workspace check failed, compare the profile, cloud, workspace ID, URL and exact repository with the exported values."},{"lang":"","text":"Use the next provider commands during the build or run and again after it finishes. To observe a short run, open another Bash terminal signed in to the same account and repeat the relevant variable exports there. Record resource IDs and check that temporary machines and cloned disks disappear. A saved base image or volume can remain until teardown."},{"lang":"","text":"**Optional review test before cleanup.** With a model connected, create a disposable branch on the test repository. Change `* 10` to `+ 10` in `index.html`, open a pull request and ask Rocky to test three seats in a browser. Choose **Review** in Rocky. Expect evidence of $13 instead of $30 on the new commit, the intended cloud and model, and no remaining temporary VM or disk. Check the provider’s usage and Rocky ledger. Close the test PR without merging. This extra test can incur model and VM charges and post review feedback."}],"section":"gcp","num":"3.6"},
+      {"title":"Verify instances and disks","id":"gcp-verify","blocks":[{"lang":"bash","text":"gcloud compute instances list --project=\"$GCP_PROJECT\"\ngcloud compute disks list --project=\"$GCP_PROJECT\"\ngcloud compute snapshots list --project=\"$GCP_PROJECT\""},{"lang":"","text":"During a build expect a private VM with a blank external IP column. Replace the instance name below with that live VM’s name to inspect its runner signals. Skip this command if the VM already disappeared."},{"lang":"bash","text":"gcloud compute instances get-guest-attributes INSTANCE_NAME --zone=us-west1-b --query-path=rocky/ --project=\"$GCP_PROJECT\""},{"lang":"","text":"Check Compute Engine for a ready base snapshot encrypted with the test KMS key. After the run, temporary instances and cloned disks should disappear."}],"section":"gcp","num":"3.7"},
+      {"title":"Troubleshooting","id":"gcp-troubleshooting","blocks":[{"lang":"","text":"For `SERVICE_DISABLED` confirm the service is enabled in the target project. For `PERMISSION_DENIED` check which identity failed and allow IAM propagation. A KMS error can indicate the Compute Engine or registry service agent lacks access to the key. For missing guest attributes, wait for startup and inspect serial output, Cloud NAT and registry pulls."}],"section":"gcp","num":"3.8"},
+      {"title":"Clean up Google Cloud","id":"gcp-teardown","blocks":[{"lang":"","text":"Turn **Run reviews in sandboxes** off and save. Wait for jobs and cleanup to finish. In Rocky **Secrets → Stored secrets** (`/console/secrets`) verify the masked hint and delete only the test credential (default `gcp_service_account_key`). Keep your own CLI login for teardown. Terraform manages the foundation. Machines, disks and base snapshots created later by Rocky need separate verification. Inspect the dedicated project for leftover instances, disks and snapshots before deleting just the test resources."},{"lang":"","text":"Check your signed-in account and the original `LAB` path again. Review the destroy plan, then run the interactive destroy and confirm only the dedicated test resources."},{"lang":"bash","text":"terraform -chdir=\"$LAB\" plan -destroy"},{"lang":"","text":"Proceed only when the proposed deletions match your disposable test resources."},{"lang":"bash","text":"terraform -chdir=\"$LAB\" destroy\nterraform -chdir=\"$LAB\" state list"},{"lang":"","text":"**Pass** when destroy succeeds, the state list is empty and the cloud console confirms the billable resources are gone. Check Cloud NAT, disks, Artifact Registry and service account keys. Project APIs can remain enabled and [KMS key versions](https://docs.cloud.google.com/kms/docs/destroy-restore) can have a destruction delay. Inspect Billing and, if the project is disposable, verify its ID and shut it down in **IAM & Admin → Settings**. Revoke the local application default login if created only for this test. Remove the private test files including state backups only after confirming cleanup. Remove the GitHub installation’s test repo access when finished."}],"section":"gcp","num":"3.9"},
+      {"title":"Activate a subscription","id":"azure-account","blocks":[{"lang":"","text":"Sign in to the Azure portal. In **Subscriptions**, activate an isolated subscription with billing enabled and set a Cost Management budget alert. Record its subscription ID and directory (Microsoft Entra tenant). Under **Quotas → Compute**, check West US 2 for at least four available total regional vCPUs and four DSv5 family vCPUs for `Standard_D4s_v5`. Check that this subscription allows that size in the region."},{"lang":"","text":"You need permission to register Entra applications and create a service principal in this directory. Separately, your deploying user needs to register providers, create a resource group, custom roles and role assignments, manage VMs, networking, identities and Container Registry, and push images. Subscription Owner in a dedicated lab can handle resource administration. Ask a directory administrator if app registrations are restricted."},{"lang":"","text":"Install the current [Azure CLI](https://learn.microsoft.com/en-us/cli/azure/install-azure-cli), sign in and [select the subscription](https://learn.microsoft.com/en-us/cli/azure/account). Replace the placeholder with the subscription ID from the portal."},{"lang":"bash","text":"az version\naz login\naz account list --output table\naz account set --subscription \"YOUR_SUBSCRIPTION_ID\"\nARM_SUBSCRIPTION_ID=$(az account show --query id -o tsv)\nexport ARM_SUBSCRIPTION_ID ROCKY_CLOUD=azure\naz account show --query '{subscription:id,tenant:tenantId,state:state}' -o table\nterraform version\njq --version"},{"lang":"","text":"Verify both IDs and `Enabled`. If the subscription is missing, sign in with `az login --tenant YOUR_TENANT_ID`. [Register the resource providers](https://learn.microsoft.com/en-us/azure/azure-resource-manager/management/resource-providers-and-types) in that subscription. Wait until all four show `Registered`."},{"lang":"bash","text":"for ns in Microsoft.Compute Microsoft.Network Microsoft.ManagedIdentity Microsoft.ContainerRegistry; do\n  az provider register --namespace \"$ns\" --wait\n  az provider show --namespace \"$ns\" --query '[namespace,registrationState]' -o tsv\ndone"}],"section":"azure","num":"4.1"},
+      {"title":"Create the controller identity","id":"azure-identity","blocks":[{"lang":"","text":"Create one [service principal](https://learn.microsoft.com/en-us/cli/azure/create-an-azure-service-principal-azure-cli) with a unique name and no role. The private JSON contains its password. The second command looks up the service principal’s **object ID** for Terraform. This differs from the `appId` used at login. Save the filename for cleanup even if later steps fail."},{"lang":"bash","text":"umask 077\nmkdir -p \"$HOME/.rocky-tests/$ROCKY_WORKSPACE_ID\"\nSP_NAME=\"rocky-smoke-$(date +%s)\"\nexport AZURE_CREDENTIALS_FILE=\"$HOME/.rocky-tests/$ROCKY_WORKSPACE_ID/$SP_NAME.json\"\naz ad sp create-for-rbac --name \"$SP_NAME\" --output json > \"$AZURE_CREDENTIALS_FILE\""},{"lang":"bash","text":"APP_ID=$(jq -er '.appId' \"$AZURE_CREDENTIALS_FILE\")\nAZURE_PRINCIPAL_ID=$(az ad sp show --id \"$APP_ID\" --query id -o tsv)\nexport AZURE_PRINCIPAL_ID\naz ad sp show --id \"$APP_ID\" --query '{name:displayName,app:appId,object:id}' -o table"},{"lang":"","text":"**Pass** when the new name and both IDs are visible. If the directory needs time to update, retry only the lookup block. Never give the controller a subscription-wide role."}],"section":"azure","num":"4.2"},
+      {"title":"Prepare the resource group","id":"azure-terraform","blocks":[{"lang":"","text":"The helper uses the selected subscription and passes `rocky_controller_principal_id` to Terraform. It creates the scoped custom role assignment in the new resource group."},{"lang":"","text":"Run the local helper once. It copies the shipped Terraform module into a private directory and writes provider settings. It stops if the directory exists. For a resumed test, restore your exports, check that `LAB` points at the original state and skip the helper."},{"lang":"bash","text":"export LAB=\"$HOME/.rocky-tests/$ROCKY_WORKSPACE_ID/$ROCKY_CLOUD\"\nnode scripts/prepare-cloud.mjs"},{"lang":"","text":"Check the printed path matches `LAB`. Review the [Terraform plan](https://developer.hashicorp.com/terraform/cli/commands/plan) and confirm the intended account and region. For a fresh test expect only additions. Stop if anything would be replaced or destroyed."},{"lang":"bash","text":"terraform -chdir=\"$LAB\" init\nterraform -chdir=\"$LAB\" validate\nterraform -chdir=\"$LAB\" plan -out=review.tfplan"},{"lang":"","text":"**Billable.** Applying the saved plan starts creating resources immediately without another prompt. Only run this block after reviewing the plan. Keep the state and plan private. If apply fails, fix the reported issue and plan again in the same directory or go straight to cleanup."},{"lang":"bash","text":"terraform -chdir=\"$LAB\" apply review.tfplan"}],"section":"azure","num":"4.3"},
+      {"title":"Check the scoped login","id":"azure-access","blocks":[{"lang":"bash","text":"export ROCKY_PROVIDER_CONFIG=\"$LAB/provider.json\"\nterraform -chdir=\"$LAB\" output -json rocky_provider_config > \"$ROCKY_PROVIDER_CONFIG\"\nRG_NAME=$(jq -er '.resource_group' \"$ROCKY_PROVIDER_CONFIG\")\nnode scripts/check.mjs files azure"},{"lang":"","text":"**Pass** means the config matches the subscription and workspace and both files are private and nonempty. Rocky checks resource group access when you save. If access fails, check the scoped role assignment and allow time for it to take effect."}],"section":"azure","num":"4.4"},
+      {"title":"Push to Container Registry","id":"azure-sp-acr","blocks":[{"lang":"","text":"Follow the [ACR login flow](https://learn.microsoft.com/en-us/azure/container-registry/container-registry-get-started-docker-cli) with your deploying user. Run from the root of your `rocky-byoc` clone."},{"lang":"bash","text":"ACR_SERVER=$(terraform -chdir=\"$LAB\" output -raw acr_login_server)\naz acr login --name \"${ACR_SERVER%%.*}\"\ndocker buildx build --platform linux/amd64 -t \"$ACR_SERVER/rocky-sandbox:latest\" --push ./sandbox-image\naz acr repository show-tags --name \"${ACR_SERVER%%.*}\" --repository rocky-sandbox -o table"},{"lang":"","text":"**Pass** when `latest` is listed. If push is denied, ask for registry push permissions on the deploying user. The VM identity only needs to pull."}],"section":"azure","num":"4.5"},
+      {"title":"Connect Azure to Rocky","id":"azure-connect","blocks":[{"lang":"","text":"Open **Setup → Sandboxes → Azure**. Enable **Run reviews in sandboxes**. From a private editor copy `provider.json` into **Terraform config JSON (rocky_provider_config)** and the entire `rocky-smoke-…json` file at `AZURE_CREDENTIALS_FILE` into **Azure service principal credentials (JSON)**. It contains `appId`, `password` and `tenant`. Leave image and manual overrides blank. Save when ready to start the billable build."},{"lang":"","text":"**Verify the connection.** After saving, check that Setup shows the correct active provider. If the credentials are refused, correct the indicated account, region, permissions or token before retrying. The file check alone cannot prove access."}],"section":"azure","num":"4.6"},
+      {"title":"Run the sandbox check","id":"azure-test","blocks":[{"lang":"","text":"**Billable.** Saving an enabled cloud can start the first build. Watch **Runners** and the image status in Setup. Click **Set up now** if needed. Allow up to an hour for the first build. Wait for a ready image, an idle workspace and the correct provider and repository before continuing."},{"lang":"","text":"**In the browser** choose **Check the sandbox** once, follow the run link and refresh until it finishes. The check starts the app and requests the configured URL. It does not ask a model to review the code."},{"lang":"","text":"**Optional automated check** instead of the button. From the root of your `rocky-byoc` clone, run the command below after the optional npm install. Sign in as an owner or admin in the temporary Chrome window. Open the correct workspace’s Setup page within five minutes. The script clicks the button and monitors the new run. Do not start a second run."},{"lang":"bash","text":"node scripts/check.mjs sandbox --run"},{"lang":"","text":"**Pass** means a fresh run ID, successful `stack_up`, a passing app URL check and unchanged Rocky credits. Open the printed run link, check the app returned HTTP 200 and confirm the outbound filter actually ran in Runners. The read-only access check alone cannot prove these results."},{"lang":"","text":"**Fail** exits with 1 for a failed check or 2 for missing setup. `SKIP` means a check still needs separate verification. On a timeout, inspect the printed run before retrying. It may still be running. If the app failed, check the branch and root file, the stack script and port 3001. If the workspace check failed, compare the profile, cloud, workspace ID, URL and exact repository with the exported values."},{"lang":"","text":"Use the next provider commands during the build or run and again after it finishes. To observe a short run, open another Bash terminal signed in to the same account and repeat the relevant variable exports there. Record resource IDs and check that temporary machines and cloned disks disappear. A saved base image or volume can remain until teardown."},{"lang":"","text":"**Optional review test before cleanup.** With a model connected, create a disposable branch on the test repository. Change `* 10` to `+ 10` in `index.html`, open a pull request and ask Rocky to test three seats in a browser. Choose **Review** in Rocky. Expect evidence of $13 instead of $30 on the new commit, the intended cloud and model, and no remaining temporary VM or disk. Check the provider’s usage and Rocky ledger. Close the test PR without merging. This extra test can incur model and VM charges and post review feedback."}],"section":"azure","num":"4.7"},
+      {"title":"Verify VMs and disks","id":"azure-verify","blocks":[{"lang":"bash","text":"az vm list -g \"$RG_NAME\" -d -o table\naz disk list -g \"$RG_NAME\" -o table\naz snapshot list -g \"$RG_NAME\" -o table\naz network nic list -g \"$RG_NAME\" -o table"},{"lang":"","text":"Expect a private VM without a public IP during setup. In the resource group’s **Activity log**, check successful VM creation and Run Command operations. A NAT gateway can have a public IP. After the run, expect a saved base snapshot and no test VM, temporary disks or orphan network interfaces."}],"section":"azure","num":"4.8"},
+      {"title":"Troubleshooting","id":"azure-troubleshooting","blocks":[{"lang":"","text":"For `AuthorizationFailed` check the tenant, exact object ID and resource group scope. For provider registration errors verify the selected subscription before repeating registration. For `SkuNotAvailable` or quota errors check West US 2 capacity. For image pull errors inspect the VM identity’s AcrPull assignment and the registry tag."}],"section":"azure","num":"4.9"},
+      {"title":"Clean up Azure","id":"azure-teardown","blocks":[{"lang":"","text":"Turn **Run reviews in sandboxes** off and save. Wait for jobs and cleanup to finish. In Rocky **Secrets → Stored secrets** (`/console/secrets`) verify the masked hint and delete only the test credential (default `azure_sandbox_credentials`). Keep your own CLI login for teardown. Terraform manages the foundation. Machines, disks and base snapshots created later by Rocky need separate verification. Check the group for any leftover VM, disk, snapshot or network interface. Verify each belongs to this test before removing it."},{"lang":"","text":"Check your signed-in account and the original `LAB` path again. Review the destroy plan, then run the interactive destroy and confirm only the dedicated test resources."},{"lang":"bash","text":"terraform -chdir=\"$LAB\" plan -destroy"},{"lang":"","text":"Proceed only when the proposed deletions match your disposable test resources."},{"lang":"bash","text":"terraform -chdir=\"$LAB\" destroy\nterraform -chdir=\"$LAB\" state list"},{"lang":"","text":"**Pass** when destroy succeeds, the state list is empty and the cloud console confirms the billable resources are gone. Confirm the resource group, public IP, NAT gateway and registry are gone."},{"lang":"","text":"**The Entra application was created separately.** In Microsoft Entra ID → App registrations, find the exact `appId` recorded above. Verify its display name, revoke the client secret and delete only that disposable registration. Confirm the associated enterprise application is gone as well. Remove the private test files including state backups only after confirming cleanup. Remove the GitHub installation’s test repo access when finished."}],"section":"azure","num":"4.10"},
+      {"title":"Set up a Fly organization","id":"fly-account","blocks":[{"lang":"","text":"Verify your Fly.io email. Open the Fly dashboard, select a dedicated organization or create one, then open **Billing**. Complete payment verification and check that Machines, volumes and registry pushes are available. Use a member allowed to create apps, push images and issue app deploy tokens. No Terraform, SSH key, domain or public IP is needed."},{"lang":"","text":"Install [flyctl](https://fly.io/docs/flyctl/install/). Reopen the shell if the installer changed your PATH and restore the Rocky exports. These commands use `fly`. If your installation provides only `flyctl`, substitute that executable. Clear any previous token from this shell so the CLI uses your browser login."},{"lang":"bash","text":"unset FLY_API_TOKEN\nfly version\nfly auth login\nfly auth whoami\nfly orgs list"},{"lang":"","text":"**Pass** when your email and organization appear. Copy the **slug** from the organization list. Choose a globally unique lowercase app name using letters, digits and hyphens. Replace both placeholders below. This app must be disposable and empty."}],"section":"fly","num":"5.1"},
+      {"title":"Create a dedicated Fly app","id":"fly-setup","blocks":[{"lang":"","text":"Use [apps create](https://fly.io/docs/flyctl/apps-create/) to reserve the app without deploying a web service."},{"lang":"bash","text":"export ROCKY_CLOUD=fly\nexport FLY_ORG=\"your-org-slug\"\nexport FLY_APP=\"your-unique-rocky-app\"\nexport LAB=\"$HOME/.rocky-tests/$ROCKY_WORKSPACE_ID/$ROCKY_CLOUD\"\numask 077\nmkdir -p \"$HOME/.rocky-tests/$ROCKY_WORKSPACE_ID\"\nmkdir \"$LAB\"\nfly apps create \"$FLY_APP\" --org \"$FLY_ORG\"\nfly apps list --org \"$FLY_ORG\""},{"lang":"","text":"Verify your new app appears under the expected organization. If a name is taken, change `FLY_APP` and retry just the create and list commands. Keep the name for cleanup."}],"section":"fly","num":"5.2"},
+      {"title":"Push to the Fly registry","id":"fly-image","blocks":[{"lang":"","text":"[Sign Docker into the registry](https://www.fly.io/docs/blueprints/using-the-fly-docker-registry/) and build from the root of your `rocky-byoc` clone. The app name is the registry path. Rocky will create Machines directly when you enable it."},{"lang":"bash","text":"fly auth docker\ndocker buildx build --platform linux/amd64 -t \"registry.fly.io/$FLY_APP:rocky-sandbox\" --push ./sandbox-image\ndocker buildx imagetools inspect \"registry.fly.io/$FLY_APP:rocky-sandbox\""},{"lang":"","text":"**Pass** when the push finishes and the tag resolves to a digest. If the registry denies access, verify the app owner and run `fly auth docker` again."}],"section":"fly","num":"5.3"},
+      {"title":"Create and check the token","id":"fly-access","blocks":[{"lang":"","text":"Create a [deploy token](https://fly.io/docs/flyctl/tokens-create-deploy/) scoped to this one app, valid for 24 hours. Keep the full line including `FlyV1` and the space. Save the token directly in a private file. Your personal CLI login stays in use for cleanup."},{"lang":"bash","text":"fly tokens create deploy -a \"$FLY_APP\" --name rocky-smoke --expiry 24h > \"$LAB/fly.token\"\nnode scripts/check.mjs files fly"},{"lang":"","text":"**Pass** means the app name is set and the scoped token file exists with private permissions. Rocky checks the app lookup when you save. If the token expires, replace it in the file and in Rocky."}],"section":"fly","num":"5.4"},
+      {"title":"Connect Fly to Rocky","id":"fly-connect","blocks":[{"lang":"","text":"Open **Setup → Sandboxes → Fly.io**. Enable **Run reviews in sandboxes** and choose **Hosting → Your own Fly app** if shown. In **Fly app** enter the exact app name. Use a private editor to copy the contents of `fly.token` into **Fly token**. Leave the image override blank. Save when ready to start the billable build."},{"lang":"","text":"**Verify the connection.** After saving, check that Setup shows the correct active provider. If the credentials are refused, correct the indicated account, region, permissions or token before retrying. The file check alone cannot prove access."}],"section":"fly","num":"5.5"},
+      {"title":"Run the sandbox check","id":"fly-test","blocks":[{"lang":"","text":"**Billable.** Saving an enabled cloud can start the first build. Watch **Runners** and the image status in Setup. Click **Set up now** if needed. Allow up to an hour for the first build. Wait for a ready image, an idle workspace and the correct provider and repository before continuing."},{"lang":"","text":"**In the browser** choose **Check the sandbox** once, follow the run link and refresh until it finishes. The check starts the app and requests the configured URL. It does not ask a model to review the code."},{"lang":"","text":"**Optional automated check** instead of the button. From the root of your `rocky-byoc` clone, run the command below after the optional npm install. Sign in as an owner or admin in the temporary Chrome window. Open the correct workspace’s Setup page within five minutes. The script clicks the button and monitors the new run. Do not start a second run."},{"lang":"bash","text":"node scripts/check.mjs sandbox --run"},{"lang":"","text":"**Pass** means a fresh run ID, successful `stack_up`, a passing app URL check and unchanged Rocky credits. Open the printed run link, check the app returned HTTP 200 and confirm the outbound filter actually ran in Runners. The read-only access check alone cannot prove these results."},{"lang":"","text":"**Fail** exits with 1 for a failed check or 2 for missing setup. `SKIP` means a check still needs separate verification. On a timeout, inspect the printed run before retrying. It may still be running. If the app failed, check the branch and root file, the stack script and port 3001. If the workspace check failed, compare the profile, cloud, workspace ID, URL and exact repository with the exported values."},{"lang":"","text":"Use the next provider commands during the build or run and again after it finishes. To observe a short run, open another Bash terminal signed in to the same account and repeat the relevant variable exports there. Record resource IDs and check that temporary machines and cloned disks disappear. A saved base image or volume can remain until teardown."},{"lang":"","text":"**Optional review test before cleanup.** With a model connected, create a disposable branch on the test repository. Change `* 10` to `+ 10` in `index.html`, open a pull request and ask Rocky to test three seats in a browser. Choose **Review** in Rocky. Expect evidence of $13 instead of $30 on the new commit, the intended cloud and model, and no remaining temporary VM or disk. Check the provider’s usage and Rocky ledger. Close the test PR without merging. This extra test can incur model and VM charges and post review feedback."}],"section":"fly","num":"5.6"},
+      {"title":"Verify Machines and volumes","id":"fly-verify","blocks":[{"lang":"bash","text":"fly machines list -a \"$FLY_APP\"\nfly volumes list -a \"$FLY_APP\""},{"lang":"","text":"Expect a build Machine and then a saved base volume. The sandbox check should start a different Machine with a temporary copy. When the workspace is idle at pool minimum zero, verify the temporary Machine and forked volume disappear. Record the IDs if they remain."}],"section":"fly","num":"5.7"},
+      {"title":"Troubleshooting","id":"fly-troubleshooting","blocks":[{"lang":"","text":"If the app lookup fails, check the exact app and token scope, expiry and prefix. If a Machine cannot start, check billing, capacity in the configured region, the registry tag and the Linux amd64 build. For a failed bootstrap, check Runners and the GitHub App’s access to `main`."}],"section":"fly","num":"5.8"},
+      {"title":"Clean up Fly","id":"fly-teardown","blocks":[{"lang":"","text":"Turn **Run reviews in sandboxes** off, save and wait for active jobs and cleanup to finish. In Rocky **Secrets → Stored secrets** (`/console/secrets`) verify the masked hint and delete only the test token (default `fly_api_token`). Revoke the `rocky-smoke` deploy token in Fly’s token settings. Verify the organization and app name using your personal CLI session."},{"lang":"bash","text":"fly apps list --org \"$FLY_ORG\"\nfly volumes list -a \"$FLY_APP\""},{"lang":"","text":"**Destructive.** Only after confirming this is your disposable test app and no data is needed, destroy it and follow the confirmation prompt."},{"lang":"bash","text":"fly apps destroy \"$FLY_APP\"\nfly apps list --org \"$FLY_ORG\""},{"lang":"","text":"**Pass** when the test app is gone. Check the dashboard for remaining test volumes, Machines and charges. Remove the private test files including state backups only after confirming cleanup. Remove the GitHub installation’s test repo access when finished."}],"section":"fly","num":"5.9"},
+      {"title":"Choose a test","id":"byok-byok","blocks":[{"lang":"","text":"You can test a model key without a sandbox, Terraform or a GitHub token. Use a new, limited test key for one provider at a time. Check the provider’s API billing page, available credits, model access and rate limits before sending a request. The provider can charge for real tests. Keep secrets out of command lines, Git, screenshots and checklist notes."},{"lang":"","text":"Sign in to [Rocky](https://rocky.getversive.com/) with GitHub and open a workspace where you are an owner or administrator. All steps in this guide work in the browser. No setup kit, local installation or access to Rocky’s source code is needed."},{"lang":"","text":"For OpenAI or Anthropic, start in [Models & engine](https://rocky.getversive.com/console/setup/agent). For Gemini and other hosted models, select the appropriate provider below and use [Model providers](https://rocky.getversive.com/console/settings/model-providers). You only need one model to start."}],"section":"byok","num":"6.1"},
+      {"title":"OpenAI and GPT-6.3 Astra","id":"byok-openai","blocks":[{"lang":"","text":"Sign in to the [OpenAI API platform](https://developers.openai.com/api/docs/guides/api-keys), select your organization and create a dedicated project. Set up API billing and a project budget alert. Under **API keys**, create a project secret key allowed to call Responses and read model information. Store the full secret when it is shown. A ChatGPT sign-in is a different Rocky option."},{"lang":"","text":"In **Models & engine** choose **OpenAI API key**, paste the project key and save. Check model availability for that project. For sandbox sessions select **OpenAI Codex**, then choose `gpt-6.3-astra` and **Codex effort** under Advanced if available. If the project lacks access, choose a model it supports and start with the default effort."}],"section":"byok","num":"6.2"},
+      {"title":"Anthropic and Claude","id":"byok-anthropic","blocks":[{"lang":"","text":"Open the Claude Console, select or [create a workspace](https://support.claude.com/en/articles/9796807-create-and-manage-workspaces-in-the-claude-console), [set up API credits](https://support.claude.com/en/articles/8977456-how-do-i-pay-for-my-claude-api-usage) and check the workspace spending limits. In **API keys**, create a key for that workspace. In **Models & engine** choose **Anthropic API key**, paste the workspace API key and save. Keep admin keys and subscription tokens out of this field. For sandbox sessions select **Claude Code** and use the model ID available to your workspace. Start with the default effort, then choose a [supported effort level](https://platform.claude.com/docs/en/build-with-claude/effort) in Advanced."}],"section":"byok","num":"6.3"},
+      {"title":"Verify an OpenAI or Anthropic key","id":"byok-stored","blocks":[{"lang":"","text":"Reload **Models & engine**, check the masked key hint and click **Test stored credentials**. Confirm the verified message names the intended key. This checks access. To test an actual review follow the GitHub steps below. For Gemini and other connected models, use **Test and add** instead."}],"section":"byok","num":"6.4"},
+      {"title":"Get a hosted model key","id":"byok-hosted","blocks":[{"lang":"","text":"For each provider below, create a dedicated test API key in the indicated account or project. Set up billing or confirm free quota there. Pick an available chat model supporting streaming and tool calls, then copy its exact model ID from the provider’s model page. Use the connection and model test below for each one."},{"lang":"","text":"**OpenRouter** — Open [Keys](https://learn.openrouter.ai/courses/first-request/create-an-api-key), create a key with a small spend limit and copy it once. Choose an available model and copy its full provider/model slug."},{"lang":"","text":"**Fireworks AI** — Select the account in [Fireworks](https://docs.fireworks.ai/getting-started/quickstart), open Settings → API keys and create a key. Choose a serverless model and copy the full model path."},{"lang":"","text":"**Together AI** — In the [Together project](https://docs.together.ai/docs/quickstart) open API Keys and generate a key. Choose an available serverless chat model including its namespace."},{"lang":"","text":"**Baseten** — Use the [account API keys](https://app.baseten.co/settings/api_keys) and choose a model from [Model APIs](https://www.baseten.co/products/model-apis/). For a separately hosted dedicated endpoint use the compatible endpoint instructions below."},{"lang":"","text":"**DeepInfra** — Create a token in [API Keys](https://deepinfra.com/dash/keys) and copy a text generation model ID from its OpenAI-compatible example."},{"lang":"","text":"**Groq** — Use the [GroqCloud developer console](https://console.groq.com/docs/quickstart), select the organization, open API Keys and create one. Copy an active chat model ID."},{"lang":"","text":"**Cerebras** — Select the project in [Cerebras Cloud](https://inference-docs.cerebras.ai/quickstart), create an API key and choose an inference model available to that project."},{"lang":"","text":"**Nebius Token Factory** — In [Token Factory](https://docs.tokenfactory.nebius.com/quickstart), open API keys and issue a key for inference. Use a model ID from the model catalog."},{"lang":"","text":"**Novita AI** — Create a key in [Key Management](https://novita.ai/settings/key-management) and copy the model ID from an available chat completion example."},{"lang":"","text":"**SambaNova** — Open [SambaCloud](https://docs.sambanova.ai/cloud/docs/get-started/quickstart), create an inference API key and choose a supported chat model from the playground."},{"lang":"","text":"**Hugging Face Inference Providers** — Create a [fine-grained access token](https://huggingface.co/docs/inference-providers/main/en/guides/first-api-call) with **Make calls to Inference Providers**. Pick a chat model served by an enabled inference provider."},{"lang":"","text":"**xAI** — In the [developer console](https://docs.x.ai/docs/quickstart), select the team, enable API billing, create an API key for chat and choose a model available to the team."}],"section":"byok","num":"6.5"},
+      {"title":"Cloud model services","id":"byok-cloud-models","blocks":[{"lang":"","text":"These services need model API credentials separate from the credentials for running VMs. You can test them without setting up a Rocky sandbox."},{"lang":"","text":"**Google Gemini API** — In [Google AI Studio](https://ai.google.dev/gemini-api/docs/api-key) choose API keys, create or import a project and generate a Gemini API key. Check project quota and billing, then use a Gemini model ID supported by the OpenAI-compatible chat API. The GCE controller JSON belongs only in Sandboxes."},{"lang":"","text":"**Amazon Bedrock** — Select a region, enable access to a model that supports the OpenAI Chat Completions route and complete any model access form. Create a dedicated [Bedrock API key](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys-generate.html) with a limited lifetime. Enter the Bedrock key and the same AWS region in Rocky, then the exact Bedrock model ID. Use the long-term key option for a persistent connection and revoke after testing."},{"lang":"","text":"**Azure OpenAI and Azure AI Foundry** — Start with an active Azure subscription. [Create a resource and deploy a model](https://learn.microsoft.com/en-us/azure/ai-foundry/quickstarts/get-started-code) with available quota. In **Keys and Endpoint** copy one resource key and the first hostname segment. For `NAME.openai.azure.com` choose **Azure OpenAI**. For `NAME.services.ai.azure.com` choose **Azure AI Foundry**. Enter only `NAME` as the resource and the exact **deployment name** as the model ID. See [Foundry endpoints](https://learn.microsoft.com/en-us/azure/ai-studio/ai-services/concepts/endpoints)."},{"lang":"","text":"**OpenAI-compatible endpoint** — Deploy a chat model on a trusted service accessible over HTTPS from Rocky. Enter its API base URL, including `/v1` if required, without `/chat/completions`. Enter the server’s bearer key if required and the model name served there. Confirm streaming and tool calls are supported."}],"section":"byok","num":"6.6"},
+      {"title":"Test a connected model","id":"byok-connected","blocks":[{"lang":"","text":"Open **Model providers** from **Models & engine**. Choose the provider, click **Connect**, enter its key and any region, resource or endpoint above, then save. Use **Check now** if available. Some services do not list models. A missing list alone is inconclusive."},{"lang":"","text":"Choose **Add a model**, select the model or type the exact ID. Set a short name such as `smoke-model` and a label. Verify the context window and thinking support against the provider. Pick **Thinking effort** for models with reasoning levels. Rocky’s pi engine uses the nearest supported level. Some providers ignore effort."},{"lang":"","text":"Click **Test and add** or **Test** on an existing model. This sends a real, potentially billable request. Look for a successful test and a confirmed tool call before relying on the model for tools. A text-only response leaves tool support unverified. Reload and check the effort setting. To use the model in a sandbox, make it the default for pi and choose pi under **Models & engine**. The case coordinator may still require managed Claude or a separate Anthropic API key."}],"section":"byok","num":"6.7"},
+      {"title":"Try one automatic review","id":"byok-review","blocks":[{"lang":"","text":"Install the Rocky GitHub App on a disposable test repository. Check the workspace repository list before enabling automatic reviews. If it includes other repositories, use an isolated workspace first. A live review can incur model charges and post feedback on GitHub."},{"lang":"","text":"Open [Setup](https://rocky.getversive.com/console/setup#instant-reviews). Under **Automatic PR code reviews**, choose your own key or the connected model under **Review model**. Set **Reasoning effort** to **Provider default** first, or choose a supported level. Choose **Enable automatic code reviews** and reload to confirm the model and effort. This review reads the diff without starting a VM."},{"lang":"","text":"Open a new, non-draft pull request in the test repository with a small intentional mistake. Check for a review on that commit and verify the model provider’s usage page. If a review is missing, check the GitHub App installation, repository selection, model access and billing. Close the test PR without merging. Disable automatic reviews when finished if they were previously off."}],"section":"byok","num":"6.8"},
+      {"title":"Fix errors and clean up","id":"byok-cleanup","blocks":[{"lang":"","text":"Check invalid or expired keys for 401, permissions and model entitlement for 403, ID or deployment name for 404, unsupported effort for 400 and billing or rate limits for 429. Retry one request using the provider default where available."},{"lang":"","text":"Inspect the provider’s usage and billing for the test key. Restore the previous default model, remove the temporary model and connection or workspace key from Rocky, revoke the key at the provider. Remove any paid deployment created just for the test."}],"section":"byok","num":"6.9"}
+    ];
+
+    function loadJson(key, fallback) {
+      try { return JSON.parse(localStorage.getItem(key) || "null") || fallback; } catch { return fallback; }
+    }
+    function saveJson(key, val) {
+      try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+    }
+
+    let state = loadJson(STATE_KEY, {});
+    let vars = { ...DEFAULT_VARS, ...loadJson(VARS_KEY, {}) };
+    let activeFilter = "all";
+    let query = "";
+
+    const valid = {
+      workspace: /^[a-zA-Z0-9_-]{3,48}$/,
+      repo: /^\/[a-zA-Z0-9_./ -]+$/,
+      gcpProject: /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/,
+      flyApp: /^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$/,
+    };
+    function applyVars(text) {
+      for (const [key, placeholder] of Object.entries(DEFAULT_VARS)) {
+        if (valid[key].test(vars[key])) text = text.replaceAll(placeholder, () => vars[key]);
+      }
+      return text;
+    }
+
+    function escapeHtml(s) {
+      return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+    }
+
+    function inlineFormat(s) {
+      return escapeHtml(applyVars(s))
+        .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+        .replace(/`([^`]+)`/g, "<code>$1</code>")
+        .replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer noopener">$1</a>');
+    }
+
+    function selected(item) {
+      return activeFilter === "all" || activeFilter === "todo" || activeFilter === item.section ||
+        (item.section === "local" && activeFilter !== "byok");
+    }
+    function updateProgress() {
+      const path = ITEMS.filter(selected);
+      const total = path.length;
+      const done = path.filter((i) => state[i.id]?.done).length;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      document.getElementById("progressStats").textContent = `${done} / ${total} completed (${pct}%)`;
+      document.getElementById("progressBar").style.width = `${pct}%`;
+    }
+
+    function render() {
+      document.querySelector(".vars-bar").style.display = activeFilter === "byok" ? "none" : "";
+      const root = document.getElementById("cardsRoot");
+      root.innerHTML = "";
+      const q = query.trim().toLowerCase();
+
+      for (const sec of SECTIONS) {
+        const items = ITEMS.filter((item) => {
+          if (item.section !== sec.id) return false;
+          if (activeFilter === "todo" && state[item.id]?.done) return false;
+          if (!selected(item)) return false;
+          if (q) {
+            const hay = [item.num, item.title, ...item.blocks.map((b) => b.text)].join(" ").toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+        if (!items.length) continue;
+
+        const h2 = document.createElement("h2");
+        h2.className = "section-title";
+        h2.innerHTML = `${escapeHtml(sec.title)} <span class="badge">${escapeHtml(sec.badge)}</span>`;
+        root.appendChild(h2);
+
+        for (const item of items) {
+          const itemState = state[item.id] || { done: false, notes: "" };
+          const card = document.createElement("section");
+          card.className = "card" + (itemState.done ? " checked" : "");
+
+          const blocksHtml = item.blocks
+            .map((b) => {
+              if (!b.lang) return `<p class="card-desc">${inlineFormat(b.text)}</p>`;
+              const rendered = applyVars(b.text);
+              return `<div class="code-wrap">
+                <div class="code-bar"><span>${escapeHtml(b.lang)}</span><button class="copy-btn" type="button">Copy</button></div>
+                <pre><code>${escapeHtml(rendered)}</code></pre>
+              </div>`;
+            })
+            .join("");
+
+          card.innerHTML = `
+            <div class="card-head">
+              <input class="card-check" type="checkbox" ${itemState.done ? "checked" : ""} aria-label="Mark ${escapeHtml(item.title)} complete" />
+              <div class="card-title-wrap">
+                <h3 class="card-title"><span class="badge">${escapeHtml(item.num)}</span><span class="card-title-text">${escapeHtml(item.title)}</span></h3>
+              </div>
+            </div>
+            ${blocksHtml}
+            <div class="notes-row">
+              <input class="notes-input" type="text" placeholder="Add notes without credentials…" value="${escapeHtml(itemState.notes || "")}" />
+            </div>
+          `;
+
+          const chk = card.querySelector(".card-check");
+          chk.addEventListener("change", () => {
+            state[item.id] = { ...(state[item.id] || {}), done: chk.checked };
+            saveJson(STATE_KEY, state);
+            card.classList.toggle("checked", chk.checked);
+            updateProgress();
+            if (activeFilter === "todo" && chk.checked) render();
+          });
+
+          const notes = card.querySelector(".notes-input");
+          notes.addEventListener("input", () => {
+            state[item.id] = { ...(state[item.id] || {}), notes: notes.value };
+            saveJson(STATE_KEY, state);
+          });
+
+          root.appendChild(card);
+        }
+      }
+
+      if (!root.children.length) {
+        root.innerHTML = `<p style="color:var(--muted);text-align:center;padding:40px 0">No matching provider test cards.</p>`;
+      }
+
+      document.querySelectorAll(".copy-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const code = btn.closest(".code-wrap").querySelector("pre").textContent;
+          try {
+            await navigator.clipboard.writeText(code);
+            const prev = btn.textContent;
+            btn.textContent = "Copied!";
+            setTimeout(() => { btn.textContent = prev; }, 1400);
+          } catch {
+            btn.textContent = "Select & copy";
+          }
+        });
+      });
+
+      updateProgress();
+    }
+
+    // Bind live variable inputs
+    const varBindings = [
+      ["varWorkspace", "workspace"],
+      ["varRepo", "repo"],
+      ["varGcpProject", "gcpProject"],
+      ["varFlyApp", "flyApp"],
+    ];
+    for (const [elId, key] of varBindings) {
+      const el = document.getElementById(elId);
+      el.value = vars[key] || "";
+      el.addEventListener("input", () => {
+        const value = el.value.trim();
+        const ok = !value || valid[key].test(value);
+        el.setCustomValidity(ok ? "" : "Use a plain ID or an absolute path without shell characters");
+        if (!ok) el.reportValidity();
+        vars[key] = ok && value ? value : DEFAULT_VARS[key];
+        saveJson(VARS_KEY, vars);
+        render();
+      });
+    }
+
+    document.querySelectorAll(".pill-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".pill-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeFilter = btn.dataset.filter;
+        render();
+      });
+    });
+
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      query = e.target.value;
+      render();
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      if (!confirm("Reset all provider checkboxes and notes?")) return;
+      state = {};
+      saveJson(STATE_KEY, state);
+      render();
+    });
+
+    document.getElementById("exportBtn").addEventListener("click", () => {
+      const lines = ["# Rocky provider verification report", `Generated: ${new Date().toISOString()}`, ""];
+      for (const item of ITEMS.filter(selected)) {
+        const s = state[item.id] || { done: false, notes: "" };
+        lines.push(`- [${s.done ? "x" : " "}] ${item.num} ${item.title}${s.notes ? ` — ${s.notes}` : ""}`);
+      }
+      const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "rocky-byoc-test-report.md";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    const themeBtn = document.getElementById("themeBtn");
+    function applyTheme(t) {
+      document.documentElement.setAttribute("data-theme", t);
+      localStorage.setItem(THEME_KEY, t);
+      themeBtn.textContent = t === "dark" ? "Light mode" : "Dark mode";
+    }
+    applyTheme(localStorage.getItem(THEME_KEY) || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+    themeBtn.addEventListener("click", () => {
+      applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
+    });
+
+    render();
+  </script>
+</body>
+</html>

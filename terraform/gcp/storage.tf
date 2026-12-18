@@ -25,7 +25,20 @@ resource "google_kms_crypto_key_iam_member" "compute_service_agent" {
   member        = "serviceAccount:service-${data.google_project.current.number}@compute-system.iam.gserviceaccount.com"
 }
 
+resource "google_project_service_identity" "registry" {
+  provider = google-beta
+  project  = var.project_id
+  service  = google_project_service.required["artifactregistry.googleapis.com"].service
+}
+
+resource "google_kms_crypto_key_iam_member" "registry_service_agent" {
+  crypto_key_id = google_kms_crypto_key.sandbox.id
+  role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+  member        = "serviceAccount:${google_project_service_identity.registry.email}"
+}
+
 resource "google_artifact_registry_repository" "sandbox" {
+  depends_on    = [google_kms_crypto_key_iam_member.registry_service_agent]
   project       = var.project_id
   location      = var.region
   repository_id = "${var.name_prefix}-${local.workspace_slug}"
@@ -42,6 +55,4 @@ resource "google_artifact_registry_repository" "sandbox" {
       older_than = "604800s" # 7 days
     }
   }
-
-  depends_on = [google_project_service.required]
 }

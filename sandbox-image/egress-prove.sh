@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prove Rocky's outbound filter on a real Fly machine, before an image with it serves reviews. Run it as the entrypoint
-# of a throwaway machine booted from the image (infra/fly/README.md, "Proving the outbound filter"): it needs no volume,
+# of a throwaway machine booted from the image (sandbox-image/README.md, "Proving the outbound filter"): it needs no volume,
 # no worker and no secret. It sets the filter up with a test allowlist (api.github.com only), then checks, as the
 # runner's user (sprite) and as the session user (rocky-session), what a review machine's processes can and cannot
 # reach, and that they cannot leave the namespace. Every check prints PASS or FAIL; the exit code is the number of

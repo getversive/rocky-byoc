@@ -129,6 +129,19 @@ ipt -X ROCKY_SANDBOX_PROBE 2>/dev/null || true
 install -d -m 0755 /run/rocky-egress
 echo "$refusal" > /run/rocky-egress/refusal
 
+# Reject unsupported ports at the source, too. Hosts with forwarding disabled can
+# drop packets before FORWARD sees them. Keep the host rules below as a second
+# boundary, including DNAT of permitted traffic to the filtering proxies.
+ns_filter() { in_ns iptables -w 10 "$@"; }
+ns_filter -N ROCKY_OUT 2>/dev/null || ns_filter -F ROCKY_OUT
+for port in 53 80 443; do
+  ns_filter -A ROCKY_OUT -p tcp --dport "$port" -j RETURN
+done
+ns_filter -A ROCKY_OUT -p udp --dport 53 -j RETURN
+ns_filter -A ROCKY_OUT -p tcp -j "${REFUSE_TCP[@]}"
+ns_filter -A ROCKY_OUT -j "${REFUSE[@]}"
+ns_filter -C OUTPUT -o "$NS_IF" -j ROCKY_OUT 2>/dev/null || ns_filter -I OUTPUT 1 -o "$NS_IF" -j ROCKY_OUT
+
 # ---- IPv4 on the host end ----
 # DNAT (the target Docker's published ports use, so a kernel that runs Docker has it) to the proxy's address.
 ipt -t nat -N ROCKY_SANDBOX_NAT 2>/dev/null || ipt -t nat -F ROCKY_SANDBOX_NAT

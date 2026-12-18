@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Turnkey Microsoft Azure BYOC sandbox setup for Rocky (Dedicated RG + VNet/NAT + ACR + Scoped RBAC SP).
 set -euo pipefail
+umask 077
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORKSPACE_ID=""
@@ -41,7 +42,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if [[ -z "$WORKSPACE_ID" ]]; then
+if [[ ! "$WORKSPACE_ID" =~ ^[a-zA-Z0-9_-]{3,48}$ ]]; then
   echo "Error: --workspace is required." >&2
   usage
   exit 1
@@ -56,7 +57,14 @@ fi
 
 DEPLOY_DIR="$ROOT_DIR/deployments/azure-${WORKSPACE_ID}"
 mkdir -p "$DEPLOY_DIR"
+chmod 700 "$DEPLOY_DIR"
 
+SUBSCRIPTION=$(az account show --query id -o tsv)
+test -n "$SUBSCRIPTION"
+if [[ -n "${ARM_SUBSCRIPTION_ID:-}" && "$ARM_SUBSCRIPTION_ID" != "$SUBSCRIPTION" ]]; then
+  echo "FAIL  Select the same subscription in az and ARM_SUBSCRIPTION_ID." >&2
+  exit 1
+fi
 cat > "$DEPLOY_DIR/main.tf" <<EOF
 terraform {
   required_version = ">= 1.6.0"
@@ -64,6 +72,7 @@ terraform {
 
 provider "azurerm" {
   features {}
+  subscription_id = "${SUBSCRIPTION}"
 }
 
 module "rocky_sandbox" {
@@ -96,7 +105,7 @@ fi
 
 APPLY_ARGS=()
 [[ "$AUTO_APPROVE" -eq 1 ]] && APPLY_ARGS+=(-auto-approve)
-terraform -chdir="$DEPLOY_DIR" apply "${APPLY_ARGS[@]}"
+terraform -chdir="$DEPLOY_DIR" apply ${APPLY_ARGS[@]+"${APPLY_ARGS[@]}"}
 
 PROVIDER_JSON="$(terraform -chdir="$DEPLOY_DIR" output -json rocky_provider_config)"
 SUB_ID="$(printf '%s' "$PROVIDER_JSON" | jq -r '.subscription_id')"
@@ -104,13 +113,13 @@ RG_NAME="$(printf '%s' "$PROVIDER_JSON" | jq -r '.resource_group')"
 ROLE_ID="$(printf '%s' "$PROVIDER_JSON" | jq -r '.identity.role_definition_id')"
 ACR_SERVER="$(terraform -chdir="$DEPLOY_DIR" output -raw acr_login_server)"
 
-SP_JSON=""
-if [[ "$SKIP_SP" -eq 0 ]]; then
+if [[ "$SKIP_SP" -eq 0 && ! -s "$DEPLOY_DIR/controller.json" ]]; then
   echo "==> Creating scoped Entra Service Principal bound ONLY to $RG_NAME..."
-  SP_JSON="$(az ad sp create-for-rbac \
+  az ad sp create-for-rbac \
     --name "rocky-sandbox-controller-${WORKSPACE_ID}" \
     --role "$ROLE_ID" \
-    --scopes "/subscriptions/${SUB_ID}/resourceGroups/${RG_NAME}")"
+    --scopes "/subscriptions/${SUB_ID}/resourceGroups/${RG_NAME}" --output json > "$DEPLOY_DIR/controller.json"
+  test -s "$DEPLOY_DIR/controller.json"
 fi
 
 if [[ "$SKIP_IMAGE" -eq 0 ]]; then
@@ -122,18 +131,9 @@ if [[ "$SKIP_IMAGE" -eq 0 ]]; then
     --push "$ROOT_DIR/sandbox-image"
 fi
 
-echo ""
-echo "========================================================================"
-echo " Azure BYOC Ready! Paste into Setup -> Sandboxes -> Azure VMs:"
-echo " https://rocky.getversive.com/console/setup?sandbox_provider=azure#sandboxes"
-echo "========================================================================"
-echo ""
-echo "--- 1. Terraform config JSON (rocky_provider_config) ---"
-printf '%s\n' "$PROVIDER_JSON"
-echo ""
-if [[ -n "$SP_JSON" ]]; then
-  echo "--- 2. Azure service principal credentials (JSON) ---"
-  printf '%s\n' "$SP_JSON"
-  echo ""
-fi
-echo "To tear down later: $ROOT_DIR/scripts/destroy.sh --cloud azure --workspace $WORKSPACE_ID"
+terraform -chdir="$DEPLOY_DIR" output -json rocky_provider_config > "$DEPLOY_DIR/provider.json"
+test -s "$DEPLOY_DIR/provider.json"
+echo "PASS  Terraform applied. Open the provider and any controller files privately in $DEPLOY_DIR."
+if [[ "$SKIP_IMAGE" -eq 1 ]]; then echo "SKIP  Image upload"; fi
+echo "Verify access and the sandbox separately in https://rocky.getversive.com/console/setup?sandbox_provider=azure#sandboxes"
+echo "Teardown after review: $ROOT_DIR/scripts/destroy.sh --cloud azure --workspace $WORKSPACE_ID"

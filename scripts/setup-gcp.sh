@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Turnkey Google Cloud BYOC sandbox setup for Rocky (Shielded GCE + CMEK PD + Cloud NAT + Artifact Registry).
 set -euo pipefail
+umask 077
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORKSPACE_ID=""
@@ -44,7 +45,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if [[ -z "$WORKSPACE_ID" || -z "$PROJECT_ID" ]]; then
+if [[ ! "$WORKSPACE_ID" =~ ^[a-zA-Z0-9_-]{3,48}$ || -z "$PROJECT_ID" ]]; then
   echo "Error: --workspace and --project are required." >&2
   usage
   exit 1
@@ -59,6 +60,7 @@ fi
 
 DEPLOY_DIR="$ROOT_DIR/deployments/gcp-${WORKSPACE_ID}"
 mkdir -p "$DEPLOY_DIR"
+chmod 700 "$DEPLOY_DIR"
 
 cat > "$DEPLOY_DIR/main.tf" <<EOF
 terraform {
@@ -66,6 +68,11 @@ terraform {
 }
 
 provider "google" {
+  project = "${PROJECT_ID}"
+  region  = "${REGION}"
+}
+
+provider "google-beta" {
   project = "${PROJECT_ID}"
   region  = "${REGION}"
 }
@@ -105,7 +112,7 @@ fi
 
 APPLY_ARGS=()
 [[ "$AUTO_APPROVE" -eq 1 ]] && APPLY_ARGS+=(-auto-approve)
-terraform -chdir="$DEPLOY_DIR" apply "${APPLY_ARGS[@]}"
+terraform -chdir="$DEPLOY_DIR" apply ${APPLY_ARGS[@]+"${APPLY_ARGS[@]}"}
 
 AR_URL="$(terraform -chdir="$DEPLOY_DIR" output -raw artifact_registry_url)"
 
@@ -118,17 +125,11 @@ if [[ "$SKIP_IMAGE" -eq 0 ]]; then
     --push "$ROOT_DIR/sandbox-image"
 fi
 
-echo ""
-echo "========================================================================"
-echo " Google Cloud BYOC Ready! Paste into Setup -> Sandboxes -> Google Cloud:"
-echo " https://rocky.getversive.com/console/setup?sandbox_provider=gcp#sandboxes"
-echo "========================================================================"
-echo ""
-echo "--- 1. Terraform config JSON (rocky_provider_config) ---"
-terraform -chdir="$DEPLOY_DIR" output -json rocky_provider_config
-echo ""
-echo "--- 2. GCP service account key (base64 JSON) ---"
-terraform -chdir="$DEPLOY_DIR" output -raw rocky_controller_service_account_key_json
-echo ""
-echo ""
-echo "To tear down later: $ROOT_DIR/scripts/destroy.sh --cloud gcp --workspace $WORKSPACE_ID"
+terraform -chdir="$DEPLOY_DIR" output -json rocky_provider_config > "$DEPLOY_DIR/provider.json"
+test -s "$DEPLOY_DIR/provider.json"
+terraform -chdir="$DEPLOY_DIR" output -raw rocky_controller_service_account_key_json > "$DEPLOY_DIR/controller.base64"
+test -s "$DEPLOY_DIR/controller.base64"
+echo "PASS  Terraform applied. Open the provider and any controller files privately in $DEPLOY_DIR."
+if [[ "$SKIP_IMAGE" -eq 1 ]]; then echo "SKIP  Image upload"; fi
+echo "Verify access and the sandbox separately in https://rocky.getversive.com/console/setup?sandbox_provider=gcp#sandboxes"
+echo "Teardown after review: $ROOT_DIR/scripts/destroy.sh --cloud gcp --workspace $WORKSPACE_ID"

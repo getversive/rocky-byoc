@@ -33,6 +33,6 @@ output "rocky_provider_config" {
 }
 
 output "acr_login_server" {
-  description = "Push the Rocky sandbox image (infra/fly/Dockerfile) to this Azure Container Registry."
+  description = "Push the Rocky sandbox image (sandbox-image/Dockerfile) to this Azure Container Registry."
   value       = azurerm_container_registry.sandbox.login_server
 }

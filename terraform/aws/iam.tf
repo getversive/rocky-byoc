@@ -116,13 +116,37 @@ data "aws_iam_policy_document" "rocky_control_plane_policy" {
     actions = [
       "ec2:CreateVolume",
       "ec2:CreateSnapshot",
-      "ec2:CreateTags",
     ]
     resources = [
       "arn:aws:ec2:${var.region}:${data.aws_caller_identity.current.account_id}:instance/*",
       "arn:aws:ec2:${var.region}:${data.aws_caller_identity.current.account_id}:volume/*",
       "arn:aws:ec2:${var.region}:${data.aws_caller_identity.current.account_id}:snapshot/*",
     ]
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/rocky:managed"
+      values   = ["true"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/rocky:workspace"
+      values   = [var.workspace_id]
+    }
+  }
+
+  statement {
+    sid     = "TagOnlyDuringRockyCreation"
+    actions = ["ec2:CreateTags"]
+    resources = [
+      "arn:aws:ec2:${var.region}:${data.aws_caller_identity.current.account_id}:instance/*",
+      "arn:aws:ec2:${var.region}:${data.aws_caller_identity.current.account_id}:volume/*",
+      "arn:aws:ec2:${var.region}:${data.aws_caller_identity.current.account_id}:snapshot/*",
+    ]
+    condition {
+      test     = "StringEquals"
+      variable = "ec2:CreateAction"
+      values   = ["RunInstances", "CreateVolume", "CreateSnapshot"]
+    }
     condition {
       test     = "StringEquals"
       variable = "aws:RequestTag/rocky:managed"
@@ -223,7 +247,7 @@ data "aws_iam_policy_document" "rocky_control_plane_trust" {
     condition {
       test     = "StringEquals"
       variable = "sts:ExternalId"
-      values   = [var.external_id]
+      values   = [var.workspace_id]
     }
   }
 }

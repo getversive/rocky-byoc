@@ -13,13 +13,13 @@ output "rocky_provider_config" {
       network_tag      = local.sandbox_network_tag
     }
     compute = {
-      default_machine_type    = var.default_machine_type
-      vm_service_account      = google_service_account.sandbox_vm.email
-      base_image_family       = "projects/ubuntu-os-cloud/global/images/family/ubuntu-2404-lts-amd64"
-      exec_transport          = "runner_control_channel"
-      data_device             = "/dev/disk/by-id/google-rocky-data"
-      shielded_vm_required    = true
-      block_project_ssh_keys  = true
+      default_machine_type   = var.default_machine_type
+      vm_service_account     = google_service_account.sandbox_vm.email
+      base_image_family      = "projects/ubuntu-os-cloud/global/images/family/ubuntu-2404-lts-amd64"
+      exec_transport         = "runner_control_channel"
+      data_device            = "/dev/disk/by-id/google-rocky-data"
+      shielded_vm_required   = true
+      block_project_ssh_keys = true
     }
     storage = {
       kms_key_name        = google_kms_crypto_key.sandbox.id
@@ -40,6 +40,6 @@ output "rocky_controller_service_account_key_json" {
 }
 
 output "artifact_registry_url" {
-  description = "Push the Rocky sandbox image (infra/fly/Dockerfile) to this Artifact Registry path."
+  description = "Push the Rocky sandbox image (sandbox-image/Dockerfile) to this Artifact Registry path."
   value       = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.sandbox.repository_id}"
 }

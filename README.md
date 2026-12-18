@@ -1,72 +1,44 @@
-# Rocky BYOC — Bring Your Own Cloud Sandbox Infrastructure
+# Set up Rocky
 
-Self-contained Terraform landing zones, sandbox container image (`sandbox-image/`), and one-command setup scripts for running Rocky's ephemeral PR review sandboxes inside your own **AWS**, **Google Cloud**, **Microsoft Azure**, or **Fly.io** account.
+[Copy the coding agent prompt](https://rocky.getversive.com/agent-setup) or read [prompt.md](docs/agent-setup/prompt.md). For reviews without a sandbox, connect [GitHub](https://rocky.getversive.com/console/setup) and [a model](docs/byok.md). You can skip this clone and the cloud steps.
 
-## Quick Start
+## Try the sample locally
 
-Clone this repository and run the setup script for your cloud:
-
-```bash
-# AWS EC2 + EBS + SSM
-./scripts/setup-aws.sh --workspace t_your_workspace_id --region us-west-2
-
-# Google Cloud Compute Engine (GCE)
-./scripts/setup-gcp.sh --workspace t_your_workspace_id --project my-rocky-sandboxes --region us-west1 --zone us-west1-b
-
-# Microsoft Azure VMs + Managed Disks
-./scripts/setup-azure.sh --workspace t_your_workspace_id --location westus2
-
-# Fly.io Machines (no Terraform required)
-./scripts/setup-fly.sh --app my-rocky-sandboxes
-```
-
-Every setup script supports `--plan-only` (preview Terraform plan without creating resources) and `--skip-image` (skip building/pushing the container image).
-
-## What Each Script Does
-
-1. **Verifies CLI prerequisites** (`terraform >= 1.6`, `docker buildx`, `jq`, and the cloud CLI).
-2. **Generates a workspace deployment directory** under `deployments/<cloud>-<workspace_id>/` (gitignored so Terraform state is never committed).
-3. **Applies the auditable Terraform landing zone** creating:
-   - Isolated private VPC / VNet with **zero inbound ports** (no SSH port 22).
-   - Managed NAT egress for outbound HTTPS only (enforced further inside every VM by Rocky's outbound allowlist).
-   - Private container registry (ECR / Artifact Registry / ACR) and KMS encryption key for golden snapshots.
-   - Least-privilege runtime identity scoped strictly to Rocky-tagged resources (AWS) or a dedicated project/Resource Group (GCP/Azure).
-4. **Builds & pushes the Rocky sandbox image** (`sandbox-image/Dockerfile`, `linux/amd64`) to your private registry.
-5. **Prints the exact values to paste into Rocky** at `https://rocky.getversive.com/console/setup#sandboxes`:
-   - `rocky_provider_config` JSON
-   - Narrow runtime credential (never cloud admin credentials)
-
-## Repository Layout
-
-```text
-rocky-byoc/
-├── scripts/
-│   ├── setup-aws.sh       # End-to-end AWS landing zone + ECR push
-│   ├── setup-gcp.sh       # End-to-end GCP landing zone + Artifact Registry push
-│   ├── setup-azure.sh     # End-to-end Azure landing zone + scoped SP + ACR push
-│   ├── setup-fly.sh       # End-to-end Fly.io app + image push + deploy token
-│   └── destroy.sh         # Clean teardown helper
-├── terraform/
-│   ├── aws/               # EC2 + KMS EBS + VPC/NAT + SSM + tag-scoped IAM + ECR
-│   ├── gcp/               # Shielded GCE + CMEK PD + VPC/Cloud NAT + custom IAM + AR
-│   ├── azure/             # Dedicated RG + VNet/NAT + NSG + ACR + custom RBAC role
-│   ├── shared/            # Cloud-agnostic VM cloud-init template
-│   └── terraform.test.mjs # Structural, security-invariant, and shell syntax checks
-├── sandbox-image/         # Rocky Linux sandbox container image & egress filter
-└── docs/                  # Per-cloud setup, verification, and troubleshooting guides
-```
-
-## Teardown
-
-1. Turn sandboxes **Off** in Rocky (`Setup → Sandboxes`) so no new VMs are created during teardown.
-2. Run:
+With Git, Node.js 24 or later, npm and Google Chrome installed, run the following in Bash on macOS or Linux.
 
 ```bash
-./scripts/destroy.sh --cloud aws --workspace t_your_workspace_id
-# or: --cloud gcp | azure | fly
+git clone https://github.com/getversive/rocky-byoc.git
+cd rocky-byoc
+npm ci --ignore-scripts
+node scripts/check.mjs browser
 ```
 
-## Local Validation
+Look for **PASS** and **$30 → $13 → $30**. This checks the normal checkout, an intentional bug, the fix and the offline checklist. No keys or cloud account are used. You can also open [the sample](scripts/fixture/index.html) or [the checklist](docs/BYOC-TESTING-GUIDE.html) in Chrome from your clone.
+
+## Run a sandbox
+
+Choose **one** provider. Start with [workspace preparation](docs/start.md), skipping the clone if you already have it. Grant the GitHub App access to a separate test repository containing only the sample index.html. Follow your provider's guide in order, including the linked [live test](docs/test.md) and cleanup. The web editions include all steps on one page.
+
+| Provider | Local guide | Web guide | Credential to enter privately in Rocky |
+| --- | --- | --- | --- |
+| Fly.io | [Fly](docs/fly.md) | [Step by step](https://rocky.getversive.com/docs/byoc/fly) | App-scoped deploy token |
+| AWS | [AWS](docs/aws.md) | [Step by step](https://rocky.getversive.com/docs/byoc/aws) | Controller access key ID and secret |
+| Google Cloud | [GCP](docs/gcp.md) | [Step by step](https://rocky.getversive.com/docs/byoc/gcp) | Controller service account key |
+| Azure | [Azure](docs/azure.md) | [Step by step](https://rocky.getversive.com/docs/byoc/azure) | Controller app ID, tenant and client secret |
+
+The web guides use [sandbox-image](sandbox-image/) for every Docker build. For AWS, GCP and Azure, [prepare-cloud.mjs](scripts/prepare-cloud.mjs) copies the [Terraform modules](terraform/) to a new private directory under `~/.rocky-tests`. Use that directory and its state for teardown. Fly needs no Terraform. Do not mix the guides with the separate scripts/setup-*.sh workflow, which uses its own deployments directory.
+
+- `node scripts/check.mjs files aws` (or `gcp`, `azure`, `fly`) checks the selected configuration and local file permissions after the guide's exports. Rocky verifies access when you save.
+- `node scripts/check.mjs sandbox --run` starts a **billable** sandbox check after the image is ready. Use this or the console button once. Verify the run URL and machine cleanup.
+- Exit code 0 indicates success for the requested check, 1 a failed test, and 2 missing or invalid setup. **SKIP** identifies evidence still needed.
+
+Keep secrets, plans and Terraform state private. Never paste them into a coding agent. Cloud charges for networking, storage and registries can continue while idle. Turn off sandboxes, wait for active jobs to finish and follow the teardown section of the same guide. Check billing even after a failed test.
+
+## Existing shell automation
+
+For an existing `scripts/setup-*.sh` deployment, keep using its original `deployments/` directory and `scripts/destroy.sh` with the same arguments. Run the appropriate script with `--help` to inspect options. The Terraform wrappers support `--plan-only`. The Fly wrapper creates a fresh app and requires a unique name. The wrappers now save credentials in private, ignored files in the deployment folder. Keep that folder outside synchronized storage. Remove the controller credentials and any Entra registration separately when finished.
+
+## Validate the modules and scripts locally
 
 ```bash
 node --test 'terraform/*.test.mjs' 'sandbox-image/*.test.mjs'

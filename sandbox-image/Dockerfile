@@ -41,4 +41,12 @@ COPY profile.d-rocky.sh /etc/profile.d/rocky.sh
 COPY entrypoint.sh build.sh run.sh fetch-runner.sh login.sh egress-start.sh egress-netns.sh egress-prove.sh egress-proxy.mjs egress-lib.mjs /usr/local/lib/rocky/
 RUN chmod 0755 /usr/local/lib/rocky/*.sh /usr/local/lib/rocky/egress-proxy.mjs && chmod 0644 /usr/local/lib/rocky/egress-lib.mjs
 
+# The first boot copies /etc/skel onto the fresh volume. Seed the MCP browser there so the
+# sandbox doesn't need general access to storage.googleapis.com for Chrome for Testing.
+# Match PLAYWRIGHT_MCP_VERSION in packages/runner/src/bootstrap.sh.
+ARG PLAYWRIGHT_MCP_VERSION=0.0.83
+RUN npm install --no-fund --no-audit --ignore-scripts --prefix /tmp/rocky-pw "@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}" \
+ && PLAYWRIGHT_BROWSERS_PATH=/etc/skel/.cache/ms-playwright node /tmp/rocky-pw/node_modules/playwright/cli.js install chromium \
+ && rm -rf /tmp/rocky-pw /root/.npm
+
 ENTRYPOINT ["/usr/local/lib/rocky/entrypoint.sh"]

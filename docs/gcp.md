@@ -1,103 +1,133 @@
-# Google Cloud Compute Engine (GCE) — BYOC Setup & Testing Guide
+# Google Cloud Compute Engine (GCE)
 
-Live web guide: [`https://rocky.getversive.com/docs/byoc/gcp`](https://rocky.getversive.com/docs/byoc/gcp)  
-Terraform module: [`infra/terraform/gcp`](../../infra/terraform/gcp)
+[Prepare your Rocky workspace first](start.md)
 
-## 1. Prerequisites
+## Create a Google Cloud project <!-- account -->
 
-- `terraform >= 1.6`, `gcloud` CLI (`gcloud auth application-default login`), `docker` with `buildx`, and `jq`.
-- Recommended: use a dedicated GCP project for Rocky sandboxes.
+Sign in to Google Cloud Console. Finish payment verification in **Billing**, create a billing account if necessary and set a budget alert. Open the project picker, choose **New project**, create a dedicated test project and select it. Copy the unique **Project ID** from the dashboard. The display name and numeric project number will not work here. Under **Billing → My projects**, [link the project to billing](https://docs.cloud.google.com/billing/docs/how-to/modify-project).
 
-## 2. Deploy the Terraform Landing Zone
+Use the project creator or an approved test administrator able to enable services, create custom roles and service accounts, issue keys, edit project IAM and manage Compute Engine, VPC, KMS and Artifact Registry. In **IAM & Admin → Quotas & System Limits** check for four spare N2 vCPUs in `us-west1` and SSD capacity. This guide uses `n2-standard-4` in `us-west1-b`.
 
-```hcl
-terraform {
-  required_version = ">= 1.6.0"
-}
+**Check key policy before spending.** In **IAM & Admin → Organization Policies** check the effective [service account key restrictions](https://docs.cloud.google.com/organization-policy/restrict-service-accounts). This adapter requires a service account key. If creation is blocked, ask for an approved isolated project that permits it or test a different cloud. Keep organization safeguards enabled.
 
-provider "google" {
-  project = "my-rocky-sandboxes"
-  region  = "us-west1"
-}
-
-module "rocky_sandbox" {
-  # Or use a local clone path: source = "/path/to/rocky/infra/terraform/gcp"
-  source = "git::https://github.com/getversive/rocky.git//infra/terraform/gcp?ref=main"
-
-  project_id                 = "my-rocky-sandboxes"
-  workspace_id               = "t_your_workspace_id"
-  region                     = "us-west1"
-  zone                       = "us-west1-b"
-  default_machine_type       = "n2-standard-4"
-  create_service_account_key = true
-}
-
-output "rocky_provider_config" {
-  value = module.rocky_sandbox.rocky_provider_config
-}
-
-output "rocky_controller_service_account_key_json" {
-  value     = module.rocky_sandbox.rocky_controller_service_account_key_json
-  sensitive = true
-}
-
-output "artifact_registry_url" {
-  value = module.rocky_sandbox.artifact_registry_url
-}
-```
+Install the [Google Cloud CLI](https://docs.cloud.google.com/sdk/docs/install-sdk). Replace the project ID below. The first login supplies gcloud and Docker. The [application default login](https://docs.cloud.google.com/docs/authentication/set-up-adc-local-dev-environment) supplies Terraform. Choose the same Google account in both browser windows.
 
 ```bash
-terraform init
-terraform apply
+export ROCKY_CLOUD=gcp GCP_PROJECT="your-project-id"
+gcloud auth login
+gcloud config set project "$GCP_PROJECT"
+gcloud auth list --filter=status:ACTIVE
+gcloud projects describe "$GCP_PROJECT" --format='value(projectId,lifecycleState)'
+terraform version
+jq --version
 ```
 
-## 3. Build & Push the Sandbox Image to Artifact Registry
+Verify the account and `ACTIVE` project. In **APIs & Services → Library** enable Service Usage API if needed. [Enable the other services](https://docs.cloud.google.com/service-usage/docs/enable-disable) and wait for completion.
 
 ```bash
-export AR_URL=$(terraform output -raw artifact_registry_url)
-export GCP_REGION=$(terraform output -json rocky_provider_config | jq -r '.region')
-export GCP_PROJECT=$(terraform output -json rocky_provider_config | jq -r '.project_id')
-export GCP_ZONE=$(terraform output -json rocky_provider_config | jq -r '.zone')
-
-gcloud auth configure-docker "$GCP_REGION-docker.pkg.dev"
-
-# Run from the Rocky repo root:
-docker buildx build --platform linux/amd64 \
-  -f infra/fly/Dockerfile \
-  -t "$AR_URL/rocky-sandbox:latest" \
-  --push .
+gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com \
+  compute.googleapis.com artifactregistry.googleapis.com cloudkms.googleapis.com \
+  iam.googleapis.com osconfig.googleapis.com --project="$GCP_PROJECT"
+gcloud auth application-default login
+gcloud auth application-default set-quota-project "$GCP_PROJECT"
+gcloud compute machine-types describe n2-standard-4 --zone=us-west1-b
 ```
 
-## 4. Connect in Rocky Setup
+**Pass** when no service reports a billing or permission error and the machine type is listed. If quota project assignment fails, check `serviceusage.services.use` on this project.
+
+## Prepare Compute Engine <!-- terraform -->
+
+The helper selects this project, sets `create_service_account_key = true` and uses a dedicated controller. Its project-level permissions are why this test needs a separate project.
+
+Run the local helper once. It copies the shipped Terraform module into a private directory and writes provider settings. It stops if the directory exists. For a resumed test, restore your exports, check that `LAB` points at the original state and skip the helper.
 
 ```bash
-terraform output -json rocky_provider_config
-terraform output -raw rocky_controller_service_account_key_json
+export LAB="$HOME/.rocky-tests/$ROCKY_WORKSPACE_ID/$ROCKY_CLOUD"
+node scripts/prepare-cloud.mjs
 ```
 
-1. Open `/console/setup?sandbox_provider=gcp#sandboxes` (Google Cloud tab).
-2. Check **Run reviews in sandboxes**.
-3. Paste `rocky_provider_config` JSON and the base64 (or raw JSON) service account key.
-4. Click **Save**. Rocky signs a WebCrypto RS256 JWT, exchanges an OAuth2 token, and verifies `compute.zones.get` live before saving.
-
-## 5. Test & Verify in Google Cloud
+Check the printed path matches `LAB`. Review the [Terraform plan](https://developer.hashicorp.com/terraform/cli/commands/plan) and confirm the intended account and region. For a fresh test expect only additions. Stop if anything would be replaced or destroyed.
 
 ```bash
-# Confirm ephemeral VMs have NO EXTERNAL_IP
-gcloud compute instances list --project "$GCP_PROJECT" \
-  --filter='labels.rocky_managed=true'
-
-# Inspect zero-SSH Guest Attributes published during a golden build
-gcloud compute instances get-guest-attributes <vm-name> \
-  --project "$GCP_PROJECT" --zone "$GCP_ZONE" --query-path="rocky/"
-
-# Confirm CMEK golden snapshot after build seals
-gcloud compute snapshots list --project "$GCP_PROJECT" \
-  --filter='labels.rocky_managed=true'
+terraform -chdir="$LAB" init
+terraform -chdir="$LAB" validate
+terraform -chdir="$LAB" plan -out=review.tfplan
 ```
 
-Click **Check the sandbox** in Setup → Sandboxes and confirm zero running instances remain afterward.
+**Billable.** Applying the saved plan starts creating resources immediately without another prompt. Only run this block after reviewing the plan. Keep the state and plan private. If apply fails, fix the reported issue and plan again in the same directory or go straight to cleanup.
 
-## 6. Clean Teardown
+```bash
+terraform -chdir="$LAB" apply review.tfplan
+```
 
-Turn sandboxes **Off** in Setup → Sandboxes, then run `terraform destroy`.
+## Check the service account <!-- access -->
+
+```bash
+export ROCKY_PROVIDER_CONFIG="$LAB/provider.json"
+export GCP_CREDENTIALS_FILE="$LAB/controller.base64"
+terraform -chdir="$LAB" output -json rocky_provider_config > "$ROCKY_PROVIDER_CONFIG"
+terraform -chdir="$LAB" output -raw rocky_controller_service_account_key_json > "$GCP_CREDENTIALS_FILE"
+node scripts/check.mjs files gcp
+```
+
+**Pass** means the config matches the project and workspace and both files are private and nonempty. Treat the entire base64 file as a private key. Rocky checks zone access when you save. Never paste your own Google login credentials into Rocky.
+
+## Push to Artifact Registry <!-- image -->
+
+[Configure Docker](https://docs.cloud.google.com/artifact-registry/docs/docker/authentication) for the regional registry and approve the Docker config update. Run from the root of your `rocky-byoc` clone.
+
+```bash
+AR_URL=$(terraform -chdir="$LAB" output -raw artifact_registry_url)
+gcloud auth configure-docker us-west1-docker.pkg.dev
+docker buildx build --platform linux/amd64 -t "$AR_URL/rocky-sandbox:latest" --push ./sandbox-image
+gcloud artifacts docker images describe "$AR_URL/rocky-sandbox:latest"
+```
+
+**Pass** when the registry reports the image digest. A denied push usually means the signed-in user needs Artifact Registry write access or Docker is configured for a different hostname.
+
+## Connect Google Cloud <!-- connect -->
+
+Open **Setup → Sandboxes → Google Cloud**. Enable **Run reviews in sandboxes**. In a private editor copy the contents of `provider.json` into **Terraform config JSON (rocky_provider_config)** and the contents of `controller.base64` into **GCP service account key (JSON or base64)**. Leave manual overrides and image blank. Save when ready for the billable build.
+
+**Verify the connection.** After saving, check that Setup shows the correct active provider. If the credentials are refused, correct the indicated account, region, permissions or token before retrying. The file check alone cannot prove access.
+
+[Run the live sandbox check](test.md)
+
+## Verify instances and disks <!-- verify -->
+
+```bash
+gcloud compute instances list --project="$GCP_PROJECT"
+gcloud compute disks list --project="$GCP_PROJECT"
+gcloud compute snapshots list --project="$GCP_PROJECT"
+```
+
+During a build expect a private VM with a blank external IP column. Replace the instance name below with that live VM’s name to inspect its runner signals. Skip this command if the VM already disappeared.
+
+```bash
+gcloud compute instances get-guest-attributes INSTANCE_NAME --zone=us-west1-b --query-path=rocky/ --project="$GCP_PROJECT"
+```
+
+Check Compute Engine for a ready base snapshot encrypted with the test KMS key. After the run, temporary instances and cloned disks should disappear.
+
+## Troubleshooting <!-- troubleshooting -->
+
+For `SERVICE_DISABLED` confirm the service is enabled in the target project. For `PERMISSION_DENIED` check which identity failed and allow IAM propagation. A KMS error can indicate the Compute Engine or registry service agent lacks access to the key. For missing guest attributes, wait for startup and inspect serial output, Cloud NAT and registry pulls.
+
+## Clean up Google Cloud <!-- teardown -->
+
+Turn **Run reviews in sandboxes** off and save. Wait for jobs and cleanup to finish. In Rocky **Secrets → Stored secrets** (`/console/secrets`) verify the masked hint and delete only the test credential (default `gcp_service_account_key`). Keep your own CLI login for teardown. Terraform manages the foundation. Machines, disks and base snapshots created later by Rocky need separate verification. Inspect the dedicated project for leftover instances, disks and snapshots before deleting just the test resources.
+
+Check your signed-in account and the original `LAB` path again. Review the destroy plan, then run the interactive destroy and confirm only the dedicated test resources.
+
+```bash
+terraform -chdir="$LAB" plan -destroy
+```
+
+Proceed only when the proposed deletions match your disposable test resources.
+
+```bash
+terraform -chdir="$LAB" destroy
+terraform -chdir="$LAB" state list
+```
+
+**Pass** when destroy succeeds, the state list is empty and the cloud console confirms the billable resources are gone. Check Cloud NAT, disks, Artifact Registry and service account keys. Project APIs can remain enabled and [KMS key versions](https://docs.cloud.google.com/kms/docs/destroy-restore) can have a destruction delay. Inspect Billing and, if the project is disposable, verify its ID and shut it down in **IAM & Admin → Settings**. Revoke the local application default login if created only for this test. Remove the private test files including state backups only after confirming cleanup. Remove the GitHub installation’s test repo access when finished.

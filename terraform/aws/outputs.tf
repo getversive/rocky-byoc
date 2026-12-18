@@ -25,9 +25,10 @@ output "rocky_provider_config" {
       ecr_repository = aws_ecr_repository.sandbox.repository_url
     }
     identity = {
-      role_arn        = var.rocky_control_plane_principal_arn != "" ? aws_iam_role.rocky_control_plane[0].arn : null
-      access_key_id   = var.create_iam_access_key ? aws_iam_access_key.rocky_control_plane[0].id : null
-      auth_mode       = var.rocky_control_plane_principal_arn != "" ? "assume_role" : "access_key"
+      external_id   = var.workspace_id
+      role_arn      = var.rocky_control_plane_principal_arn != "" ? aws_iam_role.rocky_control_plane[0].arn : null
+      access_key_id = var.create_iam_access_key ? aws_iam_access_key.rocky_control_plane[0].id : null
+      auth_mode     = var.rocky_control_plane_principal_arn != "" ? "assume_role" : "access_key"
     }
     tags = {
       "rocky:managed"   = "true"
@@ -43,6 +44,6 @@ output "rocky_access_key_secret" {
 }
 
 output "ecr_repository_url" {
-  description = "Push the Rocky sandbox image (infra/fly/Dockerfile) to this repository."
+  description = "Push the Rocky sandbox image (sandbox-image/Dockerfile) to this repository."
   value       = aws_ecr_repository.sandbox.repository_url
 }

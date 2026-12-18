@@ -1,4 +1,4 @@
-// Tests for the outbound filter's decisions (egress-lib.mjs). Run with: node --test infra/fly/
+// Tests for the outbound filter's decisions (egress-lib.mjs). Run with: node --test sandbox-image/
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { canonicalIp, decide, dnsReply, dnsVerdict, DNS_NXDOMAIN, findClientSocket, isPrivateAddress, loadPolicy, MAX_PEEK_BYTES, normalizeHost, parseDnsQuery, parseHttpHost, parsePasswd, parseProcNetTcp, parseResolvConf, parseTlsSni } from './egress-lib.mjs';

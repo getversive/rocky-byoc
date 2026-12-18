@@ -37,18 +37,6 @@ variable "rocky_control_plane_principal_arn" {
   default     = ""
 }
 
-variable "external_id" {
-  description = "Unique ExternalId provided by Rocky Settings -> Sandboxes to prevent confused-deputy role assumption (required when rocky_control_plane_principal_arn is set)."
-  type        = string
-  default     = ""
-  sensitive   = true
-
-  validation {
-    condition     = var.rocky_control_plane_principal_arn == "" || length(var.external_id) >= 16
-    error_message = "external_id must be at least 16 characters when rocky_control_plane_principal_arn is set."
-  }
-}
-
 variable "create_iam_access_key" {
   description = "Optional: create a scoped IAM user and access key instead of (or alongside) STS AssumeRole. Keep false when using AssumeRole."
   type        = bool

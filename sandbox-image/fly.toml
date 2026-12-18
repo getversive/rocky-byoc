@@ -1,6 +1,6 @@
 # Used only to build and push the sandbox image with Fly's remote builder (README.md). Rocky creates the machines
 # itself through the Machines API, so this app has no services and nothing is ever deployed from here.
-app = "rocky-sandboxes"
+# Supply the dedicated app name explicitly with -a.
 
 [build]
   dockerfile = "Dockerfile"
