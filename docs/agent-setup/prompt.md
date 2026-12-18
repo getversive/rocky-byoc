@@ -35,13 +35,13 @@ Ask which cloud to use. For a first test, use a disposable repository and the sa
 
 Clone the [public setup repository](https://github.com/getversive/rocky-byoc) once, following the guide. Use its sample, Terraform modules and sandbox image. The user needs no Rocky application source. Start with the local browser check. It should produce $30 → $13 → $30. Upload only the sample index.html to the test repository.
 
-Follow the guide in order. Check for existing state before preparing a cloud. For AWS, Google Cloud and Azure, summarize the Terraform plan, especially recurring network and storage costs. Fly uses an app and a scoped token. Stop for approval before applying a plan or creating a Fly app. Have the user run secret-generating steps privately and paste credentials directly into Rocky. Keep the outbound filter enabled. Saving an enabled provider can start a billable build.
+Follow the guide in order. Check for existing state before preparing a cloud. For AWS, Google Cloud and Azure, explain the recurring network and storage costs. Have the user inspect the Terraform plan privately and confirm the target and expected changes. Fly uses an app and a scoped token. Stop for approval before applying a plan or creating a Fly app. Have the user run secret-generating steps privately and paste credentials directly into Rocky. Keep the outbound filter enabled. Saving an enabled provider can start a billable build.
 
 ## 5. Verify the app
 
 For the sample app use the manual profile in the guide. For a real app with a configured sandbox, the optional [Setup sessions](https://rocky.getversive.com/console/setup-sessions) page explains how to connect the user's coding agent. If supported, add https://rocky.getversive.com/mcp/setup as an HTTP MCP server with OAuth and have the user approve the correct workspace in the browser. On Google Cloud, use manual profiles because interactive sessions are unavailable.
 
-Use sandbox_diagnose for an existing profile when available. For a new interactive session, get approval before setup_start, work with placeholder secrets, and stop the session with setup_stop when finished. Ask before saving or activating a version for reviews. The setup MCP cannot provision the user's cloud or handle billing.
+Use sandbox_diagnose for an existing profile when available. For a new interactive session, get approval before setup_start. Use setup_status to wait for readiness. Draft scripts with setup_put_script and test them with setup_run using placeholder secrets. Ask before saving with setup_save or activating a version for reviews. Stop any session still open with setup_stop when finished. The setup MCP cannot provision the user's cloud or handle billing.
 
 Wait for a ready image. With approval, run **one** check using Check the sandbox in Rocky, the guide's automated command, or sandbox_check_start followed by sandbox_diagnose. Check the new run ID, stack startup, HTTP result and temporary machine cleanup. Do not start another check if one is still running. Verify model reviews separately.
 
